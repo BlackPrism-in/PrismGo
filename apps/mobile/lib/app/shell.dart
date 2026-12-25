@@ -36,10 +36,9 @@ class AppShell extends ConsumerWidget {
     ref.watch(realtimeProvider);
     ref.watch(pushProvider(GoRouter.of(context)));
     final me = ref.watch(sessionControllerProvider).value;
-    final isHod = me?.roles.contains(Role.hod) ?? false;
-    final canRequest = isHod || (me?.roles.contains(Role.requester) ?? false);
+    final approves = isHod(me);
     final unread = ref.watch(unreadCountProvider);
-    final pending = isHod
+    final pending = approves
         ? _open(ref.watch(requestsProvider(pendingApprovalsQuery)).value)
         : 0;
     final transport = isTransport(me);
@@ -54,9 +53,9 @@ class AppShell extends ConsumerWidget {
 
     final tabs = [
       const _Tab('/', 'Today', Icons.home_outlined, Icons.home),
-      if (canRequest)
+      if (canRequest(me))
         const _Tab('/requests', 'My trips', Icons.route_outlined, Icons.route),
-      if (isHod)
+      if (approves)
         const _Tab(
           '/approvals',
           'Approvals',

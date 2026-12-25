@@ -208,7 +208,7 @@ API
 - [x] Guarded status updates: two people acting at once (approve vs. cancel) can't both succeed
 - [x] `POST /requests` (submit or draft), `GET /requests?scope=mine|approvals|all&status=`, `GET /requests/:id`, `PATCH /requests/:id`, `/submit`, `/cancel`
 - [x] `POST /requests/:id/approve`, `/reject` (reason required); only the department's HOD, never on their own request
-- [x] An HOD's own request is auto-approved and goes straight to transport
+- [x] HODs only approve; they can't raise requests, even with the requester role (since 26 Dec 2026)
 - [x] Department with no HOD: request waits and admins/transport are told
 - [x] `GET /availability?from=&to=&passengers=`, `POST /requests/:id/assign`, `POST /trips/:id/reassign`; seat check; default booking window = return time or pickup + 2 h
 - [x] Double-booking blocked by exclusion constraints on vehicle and driver time ranges (409 with a clear message)

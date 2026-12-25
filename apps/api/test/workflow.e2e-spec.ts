@@ -207,10 +207,43 @@ describe('request → approve → assign', () => {
       .expect(200);
   });
 
-  it('auto-approves an HOD’s own request and notifies managers', async () => {
-    const own = await create('hodOps', { startAt: future(7, 15) }).expect(201);
-    expect(own.body.status).toBe('approved');
-    expect(own.body.timeline.map((e: { type: string }) => e.type)).toContain('auto_approved');
+  it('refuses requests from HODs, even with the requester role', async () => {
+    const hod = await prisma.user.findUniqueOrThrow({ where: { phone: PHONES.hodOps } });
+    expect(hod.roles).toEqual(expect.arrayContaining(['hod', 'requester']));
+    const refused = await create('hodOps', { startAt: future(7, 15) }).expect(403);
+    expect(refused.body.message).toBe("HODs approve requests, they don't raise them");
+    await create('manager', { startAt: future(7, 15) }).expect(403);
+  });
+
+  it('lets someone who became an HOD see and cancel their earlier trips, not send new ones', async () => {
+    const booked = await create('requester', { startAt: future(12, 9) }).expect(201);
+    const draft = await create('requester', { submit: false, startAt: future(12, 15) }).expect(201);
+    const { id: hodId } = await prisma.user.findUniqueOrThrow({ where: { phone: PHONES.hodOps } });
+    await prisma.tripRequest.updateMany({
+      where: { id: { in: [booked.body.id, draft.body.id] } },
+      data: { requesterId: hodId },
+    });
+
+    const mine = await http().get('/api/v1/requests?scope=mine').set(as('hodOps')).expect(200);
+    const actions = Object.fromEntries(
+      mine.body.map((r: { id: string; actions: string[] }) => [r.id, r.actions]),
+    );
+    expect(actions[booked.body.id]).toEqual(['edit', 'cancel']);
+    expect(actions[draft.body.id]).toEqual(['cancel']);
+
+    await http().post(`/api/v1/requests/${draft.body.id}/submit`).set(as('hodOps')).expect(403);
+    // Never their own approver; another HOD decides.
+    await http().post(`/api/v1/requests/${booked.body.id}/approve`).set(as('hodOps')).expect(403);
+    await http()
+      .post(`/api/v1/requests/${booked.body.id}/approve`)
+      .set(as('hodFinance'))
+      .send({})
+      .expect(200);
+    await http()
+      .post(`/api/v1/requests/${booked.body.id}/cancel`)
+      .set(as('hodOps'))
+      .send({})
+      .expect(200);
   });
 
   it('requires a comment to reject, and rejected requests cannot be assigned', async () => {

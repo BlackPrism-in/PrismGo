@@ -4,7 +4,7 @@ import { Navigate, useLocation } from 'react-router';
 import { Button } from '../components/ui';
 import { LandingPage } from '../pages/LandingPage';
 import { ProfileSetup } from '../pages/ProfileSetup';
-import { hasRole, needsProfile, useAuth } from './auth-context';
+import { canRequest, hasRole, needsProfile, useAuth } from './auth-context';
 
 export function FullPageSpinner() {
   return <div className="flex min-h-dvh items-center justify-center text-fg-3">Loading…</div>;
@@ -37,5 +37,13 @@ export function RequireRole({ roles, children }: { roles: Role[]; children: Reac
   const { state } = useAuth();
   if (state.status !== 'authenticated') return null;
   if (!hasRole(state.user, ...roles)) return <Navigate to="/" replace />;
+  return children;
+}
+
+/** For pages about your own requests. */
+export function RequireRequester({ children }: { children: ReactNode }) {
+  const { state } = useAuth();
+  if (state.status !== 'authenticated') return null;
+  if (!canRequest(state.user)) return <Navigate to="/" replace />;
   return children;
 }

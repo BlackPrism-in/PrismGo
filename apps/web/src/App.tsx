@@ -16,7 +16,14 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { hasRole, MASTER_DATA_ROLES, ROLE_LABELS, useAuth, useMe } from './auth/auth-context';
+import {
+  canRequest,
+  hasRole,
+  MASTER_DATA_ROLES,
+  ROLE_LABELS,
+  useAuth,
+  useMe,
+} from './auth/auth-context';
 import { ApiStatus } from './components/ApiStatus';
 import { Logo } from './components/Logo';
 import { NotificationBell } from './components/NotificationBell';
@@ -37,7 +44,7 @@ interface Item {
 
 const WORK: Item[] = [
   { to: '/', label: 'Today', icon: House, roles: null },
-  { to: '/requests', label: 'My trips', icon: Route, roles: ['requester', 'hod'] },
+  { to: '/requests', label: 'My trips', icon: Route, roles: ['requester'] },
   { to: '/approvals', label: 'Approvals', icon: CheckCheck, roles: ['hod'], count: 'approvals' },
   { to: '/dispatch', label: 'Dispatch', icon: Send, roles: MASTER_DATA_ROLES, count: 'dispatch' },
   { to: '/live', label: 'Live map', icon: MapIcon, roles: MASTER_DATA_ROLES },
@@ -56,8 +63,9 @@ export function AppLayout() {
 
   const isHod = hasRole(me, 'hod');
   const isManager = hasRole(me, ...MASTER_DATA_ROLES);
-  const canRequest = hasRole(me, 'requester', 'hod');
-  const allowed = (item: Item) => !item.roles || hasRole(me, ...item.roles);
+  const requests = canRequest(me);
+  const allowed = (item: Item) =>
+    item.to === '/requests' ? requests : !item.roles || hasRole(me, ...item.roles);
   const work = WORK.filter(allowed);
   const setup = SETUP.filter(allowed);
 
@@ -86,7 +94,7 @@ export function AppLayout() {
           <Logo />
           <NotificationBell />
         </div>
-        {canRequest && (
+        {requests && (
           <div className="px-3 pt-1 pb-4">
             <ButtonLink to="/requests/new" className="w-full">
               <Plus aria-hidden size={18} />

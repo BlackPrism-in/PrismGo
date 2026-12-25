@@ -37,10 +37,14 @@ export const requestInclude = {
 
 export type RequestRow = Prisma.TripRequestGetPayload<{ include: typeof requestInclude }>;
 
+/** HODs could once request for themselves; this note marks those trips in the history. */
 const AUTO_APPROVE_NOTE = 'Auto-approved: requester is an HOD';
 
 /** Any HOD approves any request (requesters have no department). */
 export const isHod = (u: AuthUser) => u.roles.includes('hod');
+
+/** HODs only decide, so someone made an HOD stops requesting, whatever other roles they hold. */
+export const canRequest = (u: AuthUser) => u.roles.includes('requester') && !isHod(u);
 
 export const isManager = (u: AuthUser) =>
   u.roles.includes('transport_manager') || u.roles.includes('super_admin');
@@ -103,9 +107,7 @@ export class RequestsService {
   // ─── Requester actions ────────────────────────────────────────────────────
 
   async create(actor: AuthUser, dto: CreateRequestDto): Promise<RequestDto> {
-    if (!actor.roles.includes('requester') && !actor.roles.includes('hod')) {
-      throw new ForbiddenException('Your role cannot raise vehicle requests');
-    }
+    this.assertCanRequest(actor);
     const { startAt, returnAt } = this.validateTimes(dto.startAt, dto.returnAt ?? null);
 
     const created = await this.prisma.$transaction(async (tx) => {
@@ -179,54 +181,32 @@ export class RequestsService {
     return this.refreshAndBroadcast(actor, id);
   }
 
-  /**
-   * draft → pending_approval, and every HOD is asked to approve. An HOD's own
-   * request is approved straight away.
-   */
+  /** draft → pending_approval, and every HOD is asked to approve. */
   async submit(actor: AuthUser, id: string): Promise<RequestDto> {
     const r = await this.loadVisible(actor, id);
     if (r.requesterId !== actor.id) throw new ForbiddenException('Only the requester can submit');
+    this.assertCanRequest(actor);
     this.transition(r.status, 'submit');
-    const selfApproved = isHod(actor);
 
     await this.prisma.$transaction(async (tx) => {
       await this.guardedUpdate(tx, r, {
-        status: selfApproved ? 'approved' : 'pending_approval',
+        status: 'pending_approval',
         submittedAt: new Date(),
       });
-      if (selfApproved) {
-        await tx.approval.create({
-          data: {
-            requestId: id,
-            approverId: actor.id,
-            decision: 'approved',
-            comment: AUTO_APPROVE_NOTE,
-          },
-        });
-      }
       await this.audit.record(tx, actor, {
         entity: 'trip_request',
         entityId: id,
-        action: selfApproved ? 'submit_auto_approved' : 'submit',
+        action: 'submit',
       });
     });
 
     const fresh = await this.load(actor.orgId, id);
     const facts = factsOf(fresh);
-    if (selfApproved) {
-      await this.notifications.notify(
-        actor.orgId,
-        await this.managers(actor.orgId),
-        messages.readyToAssign(facts),
-        { requestId: id },
-      );
-    } else if ((await this.hods(actor.orgId, actor.id)).length > 0) {
-      await this.notifications.notify(
-        actor.orgId,
-        await this.hods(actor.orgId, actor.id),
-        messages.submitted(facts),
-        { requestId: id },
-      );
+    const hods = await this.hods(actor.orgId);
+    if (hods.length > 0) {
+      await this.notifications.notify(actor.orgId, hods, messages.submitted(facts), {
+        requestId: id,
+      });
     } else {
       await this.notifications.notify(
         actor.orgId,
@@ -411,14 +391,12 @@ export class RequestsService {
     return users.map((u) => ({ userId: u.id }));
   }
 
-  /** Active HODs, optionally leaving one out (the person acting). */
-  async hods(orgId: string, except?: string): Promise<Recipient[]> {
+  async hods(orgId: string): Promise<Recipient[]> {
     const users = await this.prisma.user.findMany({
       where: {
         orgId,
         status: 'active',
         roles: { has: 'hod' },
-        id: except ? { not: except } : undefined,
       },
       select: { id: true },
     });
@@ -451,8 +429,10 @@ export class RequestsService {
     const manager = isManager(actor);
     const trip = currentTrip(r);
     const actions: string[] = [];
-    if (mine && (r.status === 'draft' || r.status === 'pending_approval')) actions.push('edit');
-    if (mine && r.status === 'draft') actions.push('submit');
+    // Someone made an HOD keeps the trips they already asked for, but can't send a new one.
+    const unsent = r.status === 'draft' && canRequest(actor);
+    if (mine && (unsent || r.status === 'pending_approval')) actions.push('edit');
+    if (mine && unsent) actions.push('submit');
     if (hod && !mine && r.status === 'pending_approval') actions.push('approve', 'reject');
     if (manager && r.status === 'approved') actions.push('assign');
     if (manager && r.status === 'assigned' && trip?.status === 'scheduled')
@@ -549,6 +529,13 @@ export class RequestsService {
       throw new ForbiddenException('You cannot approve your own request');
     }
     return r;
+  }
+
+  private assertCanRequest(actor: AuthUser): void {
+    if (isHod(actor)) throw new ForbiddenException("HODs approve requests, they don't raise them");
+    if (!canRequest(actor)) {
+      throw new ForbiddenException('Your role cannot raise vehicle requests');
+    }
   }
 
   private validateTimes(startIso: string, returnIso: string | null) {

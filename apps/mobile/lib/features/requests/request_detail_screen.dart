@@ -295,7 +295,7 @@ class _SecondaryActionsState extends ConsumerState<_SecondaryActions>
           ),
           child: const Text('Start trip now'),
         ),
-      if (over && me?.id == r.requester.id)
+      if (over && me?.id == r.requester.id && canRequest(me))
         OutlinedButton(
           onPressed: () => context.push('/requests/new?again=${r.id}'),
           child: const Text('Request again'),

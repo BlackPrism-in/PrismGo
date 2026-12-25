@@ -24,9 +24,6 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isHod = me.roles.contains(Role.hod);
-    final canRequest = isHod || me.roles.contains(Role.requester);
-
     return Scaffold(
       appBar: AppBar(
         title: const Logo(fontSize: 22),
@@ -54,7 +51,7 @@ class HomeScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _ApiStatus(),
-                  if (canRequest) ...[
+                  if (canRequest(me)) ...[
                     const SizedBox(height: 16),
                     FilledButton.icon(
                       onPressed: () => context.push('/requests/new'),
@@ -62,9 +59,10 @@ class HomeScreen extends ConsumerWidget {
                       label: const Text('Request a vehicle'),
                     ),
                   ],
-                  if (isHod) const _ToApprove(),
+                  if (isHod(me)) const _ToApprove(),
                   if (isTransport(me)) const _TransportToday(),
-                  if (canRequest) _MyTrips(isHod: isHod),
+                  if (canRequest(me)) const _MyTrips(),
+                  if (isHod(me)) const _EarlierTrips(),
                 ],
               ),
             ),
@@ -85,10 +83,12 @@ class _Hero extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     List<RequestDto> of(RequestQuery q) =>
         ref.watch(requestsProvider(q)).value ?? const [];
-    // The transport desk sees every pickup of the day, everyone else their own.
+    // Requesters see their own pickups; HODs and the transport desk, everyone's.
     final trips = isTransport(me)
         ? [...of(toAssignQuery), ...of(bookedQuery), ...of(onRoadQuery)]
-        : of(myRequestsQuery).where((r) => stopReached(r.status) >= 1);
+        : of(
+            isHod(me) ? approvalsListQuery : myRequestsQuery,
+          ).where((r) => stopReached(r.status) >= 1);
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       decoration: BoxDecoration(
@@ -129,9 +129,24 @@ class _ToApprove extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pending = ref.watch(requestsProvider(pendingApprovalsQuery)).value;
-    final list = sortTrips(pending ?? const []).upcoming;
-    if (list.isEmpty) return const SizedBox.shrink();
+    final pending = ref.watch(requestsProvider(pendingApprovalsQuery));
+    final list = sortTrips(pending.value ?? const []).upcoming;
+    if (list.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle('Waiting for your approval'),
+          if (pending.hasError)
+            Notice(errorMessage(pending.error!), bad: true)
+          else if (pending.value == null)
+            const _Loading()
+          else
+            const EmptyNote(
+              "You're all caught up. New requests appear here on their own.",
+            ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -215,10 +230,37 @@ class _TransportToday extends ConsumerWidget {
   }
 }
 
-class _MyTrips extends ConsumerWidget {
-  const _MyTrips({required this.isHod});
+/// Trips an HOD asked for before they became one, until they're over.
+class _EarlierTrips extends ConsumerWidget {
+  const _EarlierTrips();
 
-  final bool isHod;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mine = ref.watch(requestsProvider(myRequestsQuery)).value;
+    final trips = sortTrips(
+      mine ?? const [],
+    ).upcoming.where((r) => r.status != RequestStatus.draft).toList();
+    if (trips.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Your own trips'),
+        TripBoard(
+          children: [
+            for (final r in trips)
+              TripRow(
+                request: r,
+                onTap: () => context.push('/requests/${r.id}'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _MyTrips extends ConsumerWidget {
+  const _MyTrips();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -237,10 +279,8 @@ class _MyTrips extends ConsumerWidget {
         else if (mine.value == null)
           const _Loading()
         else if (next == null)
-          EmptyNote(
-            isHod
-                ? 'Nothing booked. Your own requests go straight to the transport desk.'
-                : 'Nothing booked. Say where and when, and an HOD will approve it.',
+          const EmptyNote(
+            'Nothing booked. Say where and when, and an HOD will approve it.',
           )
         else
           TripTicket(request: next),

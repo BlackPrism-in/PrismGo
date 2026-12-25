@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:prismgo_api/prismgo_api.dart';
 
 import '../features/approvals/approvals_screen.dart';
 import '../features/auth/login_screen.dart';
@@ -29,13 +28,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   String? transportOnly(BuildContext context, GoRouterState state) =>
       isTransport(ref.read(sessionControllerProvider).value) ? null : '/';
 
-  // Admins and the transport desk don't travel on requests; the API refuses theirs too.
-  String? travellerOnly(BuildContext context, GoRouterState state) {
-    final roles = ref.read(sessionControllerProvider).value?.roles ?? const [];
-    return roles.contains(Role.requester) || roles.contains(Role.hod)
-        ? null
-        : '/';
-  }
+  String? travellerOnly(BuildContext context, GoRouterState state) =>
+      canRequest(ref.read(sessionControllerProvider).value) ? null : '/';
 
   return GoRouter(
     refreshListenable: refresh,

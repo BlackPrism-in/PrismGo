@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { hasRole, MASTER_DATA_ROLES, useMe } from '../auth/auth-context';
+import { canRequest, hasRole, MASTER_DATA_ROLES, useMe } from '../auth/auth-context';
 import { ApprovalCard } from '../components/ApprovalCard';
 import { DayRail } from '../components/DayRail';
 import { DecisionDialog } from '../components/DecisionDialog';
@@ -19,7 +19,8 @@ const moreLink = 'mt-3 inline-block font-semibold text-route underline underline
 export function DashboardPage() {
   const me = useMe();
   const isManager = hasRole(me, ...MASTER_DATA_ROLES);
-  const canRequest = hasRole(me, 'requester', 'hod');
+  const isHod = hasRole(me, 'hod');
+  const requests = canRequest(me);
   const [today] = useState(() =>
     new Date().toLocaleDateString('en-IN', {
       timeZone: 'Asia/Kolkata',
@@ -39,19 +40,20 @@ export function DashboardPage() {
             </h1>
             <p className="mt-1 text-base text-on-sign-2">{today}</p>
           </div>
-          {canRequest && (
+          {requests && (
             <ButtonLink to="/requests/new" size="lg" className="md:hidden">
               <Plus aria-hidden size={18} />
               Request a vehicle
             </ButtonLink>
           )}
         </div>
-        <TodayRail manager={isManager} />
+        <TodayRail scope={isManager ? 'all' : isHod ? 'approvals' : 'mine'} />
       </header>
       <div className="space-y-10">
-        {hasRole(me, 'hod') && <ToApprove />}
+        {isHod && <ToApprove />}
         {isManager && <TransportToday />}
-        {canRequest && <MyTrips />}
+        {requests && <MyTrips />}
+        {isHod && <EarlierTrips />}
       </div>
     </>
   );
@@ -59,9 +61,9 @@ export function DashboardPage() {
 
 const ON_RAIL = new Set(['approved', 'assigned', 'in_progress', 'completed']);
 
-/** Today's pickups on the day's line: every trip for the transport desk, your own otherwise. */
-function TodayRail({ manager }: { manager: boolean }) {
-  const { data } = useRequests(manager ? 'scope=all' : 'scope=mine');
+/** Today's pickups on the day's line: your own, or everyone's for HODs and the transport desk. */
+function TodayRail({ scope }: { scope: 'all' | 'approvals' | 'mine' }) {
+  const { data } = useRequests(`scope=${scope}`);
   const trips = (data ?? []).filter(
     (r) => ON_RAIL.has(r.status) && formatDay(r.startAt) === 'Today',
   );
@@ -74,7 +76,13 @@ function ToApprove() {
   if (error) return <ErrorBanner error={error} />;
   if (!data) return <Skeleton rows={1} className="h-48" />;
   const { upcoming } = sortTrips(data);
-  if (upcoming.length === 0) return null;
+  if (upcoming.length === 0)
+    return (
+      <section>
+        <SectionTitle>Waiting for your approval</SectionTitle>
+        <EmptyState>You're all caught up. New requests appear here on their own.</EmptyState>
+      </section>
+    );
   return (
     <section>
       <SectionTitle count={upcoming.length}>Waiting for your approval</SectionTitle>
@@ -144,8 +152,20 @@ function TransportToday() {
   );
 }
 
+/** Trips an HOD asked for before they became one, until they're over. */
+function EarlierTrips() {
+  const { data } = useRequests('scope=mine');
+  const trips = sortTrips(data ?? []).upcoming.filter((r) => r.status !== 'draft');
+  if (trips.length === 0) return null;
+  return (
+    <section>
+      <SectionTitle>Your own trips</SectionTitle>
+      <TripList trips={trips} empty="" />
+    </section>
+  );
+}
+
 function MyTrips() {
-  const me = useMe();
   const { data, error } = useRequests('scope=mine');
   if (error) return <ErrorBanner error={error} />;
   if (!data) return <Skeleton rows={1} className="h-72" />;
@@ -158,9 +178,7 @@ function MyTrips() {
         <TripTicket request={next} />
       ) : (
         <EmptyState action={<ButtonLink to="/requests/new">Request a vehicle</ButtonLink>}>
-          {hasRole(me, 'hod')
-            ? 'Nothing booked. Your own requests go straight to the transport desk.'
-            : 'Nothing booked. Say where and when, and an HOD will approve it.'}
+          Nothing booked. Say where and when, and an HOD will approve it.
         </EmptyState>
       )}
       {later.length > 0 && (

@@ -5,7 +5,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { AppLayout } from './App';
 import { MASTER_DATA_ROLES } from './auth/auth-context';
 import { AuthProvider } from './auth/AuthProvider';
-import { RequireAuth, RequireRole } from './auth/guards';
+import { RequireAuth, RequireRequester, RequireRole } from './auth/guards';
 import './index.css';
 import { startPreferences } from './lib/preferences';
 import { DriversPage } from './pages/admin/DriversPage';
@@ -30,10 +30,7 @@ const admin = (element: React.ReactNode) => (
   <RequireRole roles={MASTER_DATA_ROLES}>{element}</RequireRole>
 );
 
-/** Admins and the transport desk don't travel on requests; the API refuses theirs too. */
-const traveller = (element: React.ReactNode) => (
-  <RequireRole roles={['requester', 'hod']}>{element}</RequireRole>
-);
+const traveller = (element: React.ReactNode) => <RequireRequester>{element}</RequireRequester>;
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },

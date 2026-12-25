@@ -2,7 +2,7 @@ import { formatIndianMobile } from '@prismgo/shared';
 import { Phone } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import { useMe } from '../../auth/auth-context';
+import { canRequest, useMe } from '../../auth/auth-context';
 import { AssignPanel } from '../../components/AssignPanel';
 import { DecisionDialog, type Decision } from '../../components/DecisionDialog';
 import { nextStep } from '../../components/NextStep';
@@ -111,7 +111,7 @@ export function RequestDetailPage() {
               Edit
             </ButtonLink>
           )}
-          {over && r.requester.id === me.id && (
+          {over && r.requester.id === me.id && canRequest(me) && (
             <ButtonLink variant="secondary" to={`/requests/new?again=${r.id}`}>
               Request again
             </ButtonLink>

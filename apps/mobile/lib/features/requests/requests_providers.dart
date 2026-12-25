@@ -42,6 +42,13 @@ const toAssignQuery = (scope: RequestScope.all, status: RequestStatus.approved);
 const bookedQuery = (scope: RequestScope.all, status: RequestStatus.assigned);
 const onRoadQuery = (scope: RequestScope.all, status: RequestStatus.inProgress);
 
+bool isHod(MeDto? me) => me != null && me.roles.contains(Role.hod);
+
+/// HODs only approve, whatever other roles they hold. The API refuses their
+/// requests too.
+bool canRequest(MeDto? me) =>
+    me != null && me.roles.contains(Role.requester) && !isHod(me);
+
 /// Whether this person assigns vehicles.
 bool isTransport(MeDto? me) =>
     me != null &&

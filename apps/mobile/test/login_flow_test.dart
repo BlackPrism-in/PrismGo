@@ -42,12 +42,10 @@ void main() {
     expect(find.text('Approvals'), findsNothing);
   });
 
-  testWidgets('only requesters and HODs can open the request form', (
-    tester,
-  ) async {
-    Future<Finder> open(Role role) async {
+  testWidgets('only requesters can open the request form', (tester) async {
+    Future<Finder> open(Role role, [Role? also]) async {
       await tester.pumpWidget(const SizedBox());
-      await pumpApp(tester, signedIn: me(roles: [role]));
+      await pumpApp(tester, signedIn: me(roles: [role, ?also]));
       ProviderScope.containerOf(
         tester.element(find.byType(HomeScreen)),
       ).read(routerProvider).go('/requests/new');
@@ -58,7 +56,8 @@ void main() {
     expect(await open(Role.superAdmin), findsNothing);
     expect(await open(Role.transportManager), findsNothing);
     expect(await open(Role.requester), findsOneWidget);
-    expect(await open(Role.hod), findsOneWidget);
+    expect(await open(Role.hod), findsNothing);
+    expect(await open(Role.hod, Role.requester), findsNothing);
   });
 
   testWidgets('the keyboard Send and Done keys submit number and code', (
@@ -119,10 +118,13 @@ void main() {
       find.widgetWithText(NavigationDestination, 'Approvals'),
       findsOneWidget,
     );
+    // HODs only approve, even when they also hold the requester role.
     expect(
       find.widgetWithText(NavigationDestination, 'My trips'),
-      findsOneWidget,
+      findsNothing,
     );
+    expect(find.text('Request a vehicle'), findsNothing);
+    expect(find.text('Waiting for your approval'), findsOneWidget);
   });
 
   testWidgets('transport managers can dispatch from the phone', (tester) async {

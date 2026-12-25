@@ -44,6 +44,11 @@ export function hasRole(user: Pick<Me, 'roles'>, ...roles: Role[]): boolean {
   return user.roles.some((r) => roles.includes(r));
 }
 
+/** HODs only approve, whatever other roles they hold. The API refuses their requests too. */
+export function canRequest(user: Pick<Me, 'roles'>): boolean {
+  return hasRole(user, 'requester') && !hasRole(user, 'hod');
+}
+
 export const ROLE_LABELS: Record<Role, string> = {
   requester: 'Requester',
   hod: 'HOD',

@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDownUp } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { hasRole, useMe } from '../../auth/auth-context';
 import { PlaceInput } from '../../components/PlaceInput';
 import {
   Button,
@@ -54,7 +53,6 @@ function RequestForm({
   template: TripRequest | null;
 }) {
   const navigate = useNavigate();
-  const me = useMe();
   const qc = useQueryClient();
   const mine = useRequests('scope=mine');
   // Read once: today and tomorrow must not shift while someone fills in the form.
@@ -119,7 +117,6 @@ function RequestForm({
     purpose.trim().length < 3 && 'a purpose',
   ].filter((m): m is string => !!m);
   const ready = missing.length === 0 && !timeError && !returnError && !samePlace;
-  const selfApproves = hasRole(me, 'hod');
 
   async function save(e: FormEvent, submit: boolean) {
     e.preventDefault();
@@ -159,9 +156,7 @@ function RequestForm({
         description={
           existing
             ? 'Changes go to your HODs with the request.'
-            : selfApproves
-              ? 'Your own requests go straight to the transport desk.'
-              : 'An HOD approves it, then the transport desk books a vehicle.'
+            : 'An HOD approves it, then the transport desk books a vehicle.'
         }
       />
       <form
