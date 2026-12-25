@@ -20,6 +20,17 @@ the two differ, and `apps/web/src/lib/contrast.test.ts` fails if text gets too h
    the transport desk to ask.
 4. **Show the plate.** It is what people look for at the gate.
 
+## Brand mark
+
+A "P" drawn as a route: up, around, and into the coral drop-off square. It is the trip line
+from the app, bent into a letter.
+
+- On the green sign: cream route, coral square, next to the name. This is `Logo` in both apps.
+- Anywhere else: the green tile (`favicon.svg`, app icons). Never put the cream mark on white.
+- One colour (status bar, themed icons): all white, with a gap around the square.
+- Every icon, start screen and store image comes from `apps/mobile/tool/make_icon.py`. Change
+  the measurements there, then in `Logo.tsx` and `logo.dart`.
+
 ## Colour
 
 | Token | Light | Dark | Use it for |
