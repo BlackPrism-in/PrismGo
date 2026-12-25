@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app/theme.dart';
 import 'format.dart';
+import 'motion.dart';
 import 'trip.dart';
 
 /// White panel with a hairline edge; the only container in the app.
@@ -186,17 +187,27 @@ class RouteLine extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: Container(
-                    width: 3,
-                    margin: const EdgeInsets.symmetric(vertical: 2),
-                    color: t.route,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: Duration(milliseconds: calm(context) ? 0 : 700),
+                    curve: travel,
+                    builder: (context, v, child) => Transform.scale(
+                      scaleY: v,
+                      alignment: Alignment.topCenter,
+                      child: child,
+                    ),
+                    child: Container(
+                      width: 3,
+                      margin: const EdgeInsets.symmetric(vertical: 2),
+                      color: t.route,
+                    ),
                   ),
                 ),
                 Container(
                   width: 12,
                   height: 12,
                   decoration: BoxDecoration(
-                    color: t.route,
+                    color: Tokens.action,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -232,66 +243,104 @@ class TripProgress extends StatelessWidget {
     if (reached < 0) {
       return Align(alignment: Alignment.centerLeft, child: StatusPill(status));
     }
-    Widget rail(bool visible, bool done) => Expanded(
-      child: Container(
-        height: 3,
-        color: !visible
-            ? Colors.transparent
-            : done
-            ? t.route
-            : t.line,
-      ),
-    );
+    final share = reached / (tripStops.length - 1);
     return Semantics(
       label: 'Progress: ${statusLabel(status)}',
       excludeSemantics: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (i, label) in tripStops.indexed)
-            Expanded(
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 16,
-                    child: Row(
-                      children: [
-                        rail(i > 0, i <= reached),
-                        Container(
-                          width: i == reached ? 16 : 12,
-                          height: i == reached ? 16 : 12,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i < reached ? t.route : t.surface,
-                            border: Border.all(
-                              color: i <= reached ? t.route : t.lineStrong,
-                              width: i == reached ? 4 : 2,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final column = box.maxWidth / tripStops.length;
+          final road = box.maxWidth - column;
+          return TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: share),
+            duration: Duration(milliseconds: calm(context) ? 0 : 1100),
+            curve: travel,
+            builder: (context, v, _) => Stack(
+              children: [
+                Positioned(
+                  left: column / 2,
+                  top: 13,
+                  width: road,
+                  height: 4,
+                  child: ColoredBox(color: t.line),
+                ),
+                Positioned(
+                  left: column / 2,
+                  top: 13,
+                  width: road * v,
+                  height: 4,
+                  child: ColoredBox(color: t.route),
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (i, label) in tripStops.indexed)
+                      SizedBox(
+                        width: column,
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              height: 30,
+                              child: Center(
+                                child: Container(
+                                  width: 13,
+                                  height: 13,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      i == tripStops.length - 1 ? 3 : 7,
+                                    ),
+                                    color:
+                                        v * (tripStops.length - 1) >= i - 0.02
+                                        ? t.route
+                                        : t.surface,
+                                    border: Border.all(
+                                      width: 3,
+                                      color:
+                                          v * (tripStops.length - 1) >= i - 0.02
+                                          ? t.route
+                                          : t.lineStrong,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 4),
+                            // One line each; shrinks rather than splitting a word.
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                style: context.text.labelSmall?.copyWith(
+                                  color: i == reached ? t.fg : t.fg3,
+                                  fontWeight: i == reached
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        rail(i < tripStops.length - 1, i < reached),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  // One line each; shrinks rather than splitting a word.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: context.text.labelSmall?.copyWith(
-                        color: i == reached ? t.fg : t.fg3,
-                        fontWeight: i == reached
-                            ? FontWeight.w700
-                            : FontWeight.w400,
                       ),
+                  ],
+                ),
+                Positioned(
+                  left: column / 2 + road * v - 21,
+                  top: 0,
+                  child: Container(
+                    width: 42,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: const ShapeDecoration(
+                      color: Tokens.mapRoute,
+                      shape: StadiumBorder(),
                     ),
+                    child: const CarTop(width: 26),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -441,7 +490,7 @@ class TripBoard extends StatelessWidget {
       children: [
         for (final (i, c) in children.indexed) ...[
           if (i > 0) const Divider(),
-          c,
+          Arrive(index: i, child: c),
         ],
       ],
     ),

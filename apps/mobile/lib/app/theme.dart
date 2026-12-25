@@ -95,7 +95,30 @@ class Tokens extends ThemeExtension<Tokens> {
   Tokens copyWith() => this;
 
   @override
-  Tokens lerp(Tokens? other, double t) => t < 0.5 ? this : other ?? this;
+  Tokens lerp(Tokens? other, double t) {
+    if (other == null) return this;
+    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    return Tokens(
+      canvas: mix(canvas, other.canvas),
+      surface: mix(surface, other.surface),
+      sunken: mix(sunken, other.sunken),
+      line: mix(line, other.line),
+      lineStrong: mix(lineStrong, other.lineStrong),
+      fg: mix(fg, other.fg),
+      fg2: mix(fg2, other.fg2),
+      fg3: mix(fg3, other.fg3),
+      actionSoft: mix(actionSoft, other.actionSoft),
+      actionInk: mix(actionInk, other.actionInk),
+      route: mix(route, other.route),
+      onRoute: mix(onRoute, other.onRoute),
+      routeSoft: mix(routeSoft, other.routeSoft),
+      wait: mix(wait, other.wait),
+      waitSoft: mix(waitSoft, other.waitSoft),
+      bad: mix(bad, other.bad),
+      badSoft: mix(badSoft, other.badSoft),
+      sign: mix(sign, other.sign),
+    );
+  }
 }
 
 extension TokensContext on BuildContext {

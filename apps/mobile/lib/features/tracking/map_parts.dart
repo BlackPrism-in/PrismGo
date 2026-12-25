@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
 import '../../core/preferences.dart';
+import '../../shared/motion.dart';
 
 /// Where the client's fleet runs; maps with markers fit to them instead.
 const siliguri = LatLng(26.7187, 88.4250);
@@ -71,5 +72,31 @@ class MapCredit extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+class _LatLngTween extends Tween<LatLng> {
+  _LatLngTween({super.end});
+
+  @override
+  LatLng lerp(double t) => LatLng(
+    begin!.latitude + (end!.latitude - begin!.latitude) * t,
+    begin!.longitude + (end!.longitude - begin!.longitude) * t,
+  );
+}
+
+/// A vehicle that drives to its next GPS position instead of jumping there.
+class GlidingMarker extends StatelessWidget {
+  const GlidingMarker({super.key, required this.point, required this.marker});
+
+  final LatLng point;
+  final Marker Function(LatLng at) marker;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<LatLng>(
+    tween: _LatLngTween(end: point),
+    duration: Duration(milliseconds: calm(context) ? 0 : 1600),
+    curve: Curves.easeInOut,
+    builder: (context, at, _) => MarkerLayer(markers: [marker(at)]),
   );
 }

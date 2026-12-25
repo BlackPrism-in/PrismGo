@@ -17,6 +17,7 @@ import '../features/requests/request_form_screen.dart';
 import '../features/requests/requests_screen.dart';
 import '../features/requests/requests_providers.dart';
 import '../features/tracking/fleet_map_screen.dart';
+import '../shared/motion.dart';
 import 'shell.dart';
 
 /// Rebuilds routing whenever the session changes (login, logout, expiry).
@@ -78,37 +79,45 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/',
-            builder: (context, state) => Consumer(
-              builder: (context, ref, _) {
-                final me = ref.watch(sessionControllerProvider).value;
-                return me == null
-                    ? const SizedBox.shrink()
-                    : HomeScreen(me: me);
-              },
+            pageBuilder: (context, state) => _tab(
+              state,
+              Consumer(
+                builder: (context, ref, _) {
+                  final me = ref.watch(sessionControllerProvider).value;
+                  return me == null
+                      ? const SizedBox.shrink()
+                      : HomeScreen(me: me);
+                },
+              ),
             ),
           ),
           GoRoute(
             path: '/requests',
             redirect: travellerOnly,
-            builder: (context, state) => const RequestsScreen(),
+            pageBuilder: (context, state) =>
+                _tab(state, const RequestsScreen()),
           ),
           GoRoute(
             path: '/approvals',
-            builder: (context, state) => const ApprovalsScreen(),
+            pageBuilder: (context, state) =>
+                _tab(state, const ApprovalsScreen()),
           ),
           GoRoute(
             path: '/dispatch',
             redirect: transportOnly,
-            builder: (context, state) => const DispatchScreen(),
+            pageBuilder: (context, state) =>
+                _tab(state, const DispatchScreen()),
           ),
           GoRoute(
             path: '/live',
             redirect: transportOnly,
-            builder: (context, state) => const FleetMapScreen(),
+            pageBuilder: (context, state) =>
+                _tab(state, const FleetMapScreen()),
           ),
           GoRoute(
             path: '/notifications',
-            builder: (context, state) => const NotificationsScreen(),
+            pageBuilder: (context, state) =>
+                _tab(state, const NotificationsScreen()),
           ),
         ],
       ),
@@ -138,3 +147,23 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+/// Tabs slide a little and fade, so changing place feels like moving along.
+Page<void> _tab(GoRouterState state, Widget child) => CustomTransitionPage(
+  key: state.pageKey,
+  child: child,
+  transitionDuration: const Duration(milliseconds: 320),
+  reverseTransitionDuration: const Duration(milliseconds: 160),
+  transitionsBuilder: (context, a, _, child) => calm(context)
+      ? child
+      : FadeTransition(
+          opacity: a,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0.08, 0),
+              end: Offset.zero,
+            ).animate(CurvedAnimation(parent: a, curve: travel)),
+            child: child,
+          ),
+        ),
+);

@@ -8,6 +8,7 @@ import '../../app/logo.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../shared/format.dart';
+import '../../shared/motion.dart';
 import '../../shared/trip.dart';
 import '../../shared/widgets.dart';
 import '../approvals/approval_card.dart';
@@ -44,32 +45,80 @@ class HomeScreen extends ConsumerWidget {
           ref.invalidate(apiHealthProvider);
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+          padding: const EdgeInsets.only(bottom: 32),
           children: [
-            Text(
-              'Hello, ${me.name.split(' ').first}',
-              style: context.text.headlineMedium,
-            ),
-            Text(
-              DateFormat('EEEE, d MMMM').format(DateTime.now()),
-              style: context.text.bodyMedium?.copyWith(
-                color: context.tokens.fg2,
+            _Hero(me: me),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _ApiStatus(),
+                  if (canRequest) ...[
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => context.push('/requests/new'),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Request a vehicle'),
+                    ),
+                  ],
+                  if (isHod) const _ToApprove(),
+                  if (isTransport(me)) const _TransportToday(),
+                  if (canRequest) _MyTrips(isHod: isHod),
+                ],
               ),
             ),
-            const _ApiStatus(),
-            if (canRequest) ...[
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () => context.push('/requests/new'),
-                icon: const Icon(Icons.add),
-                label: const Text('Request a vehicle'),
-              ),
-            ],
-            if (isHod) const _ToApprove(),
-            if (isTransport(me)) const _TransportToday(),
-            if (canRequest) _MyTrips(isHod: isHod),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Greeting and the day at a glance, continuing the green of the app bar.
+class _Hero extends ConsumerWidget {
+  const _Hero({required this.me});
+
+  final MeDto me;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    List<RequestDto> of(RequestQuery q) =>
+        ref.watch(requestsProvider(q)).value ?? const [];
+    // The transport desk sees every pickup of the day, everyone else their own.
+    final trips = isTransport(me)
+        ? [...of(toAssignQuery), ...of(bookedQuery), ...of(onRoadQuery)]
+        : of(myRequestsQuery).where((r) => stopReached(r.status) >= 1);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+      decoration: BoxDecoration(
+        color: context.tokens.sign,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Hello, ${me.name.split(' ').first}',
+            style: context.text.displaySmall?.copyWith(color: Tokens.onSign),
+          ),
+          Text(
+            DateFormat('EEEE, d MMMM').format(DateTime.now()),
+            style: context.text.bodyLarge?.copyWith(color: Tokens.onSign2),
+          ),
+          const SizedBox(height: 14),
+          DayRail(
+            pickups: [
+              for (final r in trips)
+                if (formatDay(r.startAt) == 'Today')
+                  (
+                    at: r.startAt.toLocal(),
+                    label: '${formatTime(r.startAt)}, ${routeTitle(r)}',
+                    onTap: () => context.push('/requests/${r.id}'),
+                  ),
+            ],
+          ),
+        ],
       ),
     );
   }

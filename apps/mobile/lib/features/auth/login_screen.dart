@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/phone.dart';
+import '../../shared/motion.dart';
 import '../../shared/widgets.dart';
 import 'session_controller.dart';
 import 'sign_scaffold.dart';
@@ -130,25 +131,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Notice('Test code: $_devCode'),
           ],
           const SizedBox(height: 16),
-          TextField(
-            key: const Key('code'),
+          CodeBoxes(
             controller: _code,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            textInputAction: TextInputAction.done,
-            maxLength: 6,
-            style: theme.textTheme.headlineSmall?.copyWith(letterSpacing: 10),
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: '6-digit code',
-              counterText: '',
-            ),
             onChanged: (v) {
               setState(() {});
               if (v.length == 6) _verify();
             },
-            onSubmitted: (_) => _verify(),
+            onSubmitted: _verify,
           ),
           const SizedBox(height: 16),
           FilledButton(
@@ -180,6 +169,100 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Notice(_error!, key: const Key('error'), bad: true),
         ],
       ],
+    );
+  }
+}
+
+/// One real text field (so autofill and paste work) drawn as six boxes.
+class CodeBoxes extends StatelessWidget {
+  const CodeBoxes({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final code = controller.text;
+    return SizedBox(
+      height: 58,
+      child: Stack(
+        children: [
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                for (var i = 0; i < 6; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      height: 58,
+                      padding: const EdgeInsets.only(top: 4),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: i < code.length ? t.routeSoft : t.surface,
+                        borderRadius: radiusControl,
+                        border: Border.all(
+                          width: 2,
+                          color: i < code.length
+                              ? t.route
+                              : i == code.length
+                              ? Tokens.action
+                              : t.line,
+                        ),
+                      ),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 260),
+                        switchInCurve: land,
+                        transitionBuilder: (child, a) =>
+                            ScaleTransition(scale: a, child: child),
+                        child: Text(
+                          i < code.length ? code[i] : '',
+                          key: ValueKey(i < code.length ? code[i] : ''),
+                          textScaler: TextScaler.noScaling,
+                          style: context.text.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0,
+              alwaysIncludeSemantics: true,
+              child: TextField(
+                key: const Key('code'),
+                controller: controller,
+                autofocus: true,
+                showCursor: false,
+                enableInteractiveSelection: false,
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                textInputAction: TextInputAction.done,
+                maxLength: 6,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  labelText: '6-digit code',
+                  counterText: '',
+                ),
+                onChanged: onChanged,
+                onSubmitted: (_) => onSubmitted(),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

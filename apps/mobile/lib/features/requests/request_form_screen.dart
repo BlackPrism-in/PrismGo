@@ -6,6 +6,7 @@ import 'package:prismgo_api/prismgo_api.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../shared/format.dart';
+import '../../shared/motion.dart';
 import '../../shared/widgets.dart';
 import 'place_field.dart';
 import 'requests_providers.dart';
@@ -64,10 +65,10 @@ class _RequestForm extends ConsumerStatefulWidget {
 class _RequestFormState extends ConsumerState<_RequestForm> {
   late LocationDto? _pickup = widget.template?.pickup;
   late LocationDto? _drop = widget.template?.drop;
-  late DateTime _day = _dateOf(
-    widget.existing?.startAt.toLocal() ?? DateTime.now(),
+  late DateTime _day = _dateOf(widget.existing?.startAt.toLocal() ?? _soon);
+  late TimeOfDay _time = TimeOfDay.fromDateTime(
+    widget.existing?.startAt.toLocal() ?? _soon,
   );
-  late TimeOfDay? _time = _timeOf(widget.existing?.startAt);
   late bool _roundTrip = widget.existing?.returnAt != null;
 
   /// Null means "same day as pickup".
@@ -84,6 +85,18 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
   String? _error;
   bool _busy = false;
 
+  /// An hour from now, or tomorrow morning when today is nearly over.
+  static final _quarter = const Duration(minutes: 15).inMilliseconds;
+  final DateTime _soon = () {
+    final now = DateTime.now();
+    final soon = DateTime.fromMillisecondsSinceEpoch(
+      ((now.millisecondsSinceEpoch + 3600000) / _quarter).ceil() * _quarter,
+    );
+    return soon.day == now.day
+        ? soon
+        : DateTime(now.year, now.month, now.day + 1, 9);
+  }();
+
   static DateTime _dateOf(DateTime d) => DateTime(d.year, d.month, d.day);
   static TimeOfDay? _timeOf(DateTime? d) =>
       d == null ? null : TimeOfDay.fromDateTime(d.toLocal());
@@ -97,7 +110,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     super.dispose();
   }
 
-  DateTime? get _startAt => _time == null ? null : _join(_day, _time!);
+  DateTime get _startAt => _join(_day, _time);
   DateTime? get _returnAt => !_roundTrip || _backTime == null
       ? null
       : _join(_backDay ?? _day, _backTime!);
@@ -110,7 +123,6 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     if (_pickup!.address == _drop!.address) {
       return 'Pickup and drop are the same place';
     }
-    if (start == null) return 'Choose a pickup time';
     final unchanged =
         widget.existing != null &&
         start.isAtSameMomentAs(widget.existing!.startAt);
@@ -158,7 +170,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
           CreateRequestDto(
             pickup: _pickup!,
             drop: _drop!,
-            startAt: _startAt!.toUtc(),
+            startAt: _startAt.toUtc(),
             returnAt: _returnAt?.toUtc(),
             passengers: _passengers,
             purpose: _purpose.text.trim(),
@@ -172,7 +184,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
           UpdateRequestDto(
             pickup: _pickup,
             drop: _drop,
-            startAt: _startAt!.toUtc(),
+            startAt: _startAt.toUtc(),
             returnAt: _returnAt?.toUtc(),
             passengers: _passengers,
             purpose: _purpose.text.trim(),
@@ -256,12 +268,14 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
               ),
             ),
           const SectionTitle('When'),
-          ChoiceRow(
+          Segmented(
             options: [
               'Today',
               'Tomorrow',
-              if (dayLabel != 'Today' && dayLabel != 'Tomorrow') dayLabel,
-              'Other day',
+              if (dayLabel != 'Today' && dayLabel != 'Tomorrow')
+                dayLabel
+              else
+                'Other day',
             ],
             selected: dayLabel,
             onSelected: (v) async {
@@ -277,17 +291,50 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
               }
             },
           ),
-          const SizedBox(height: 10),
-          _TimeButton(
-            label: 'Pickup time',
-            value: _time == null ? null : formatTime(_join(_day, _time!)),
-            onTap: () async {
-              final picked = await _pickTime(_time);
-              if (picked != null) setState(() => _time = picked);
-            },
+          const SizedBox(height: 18),
+          // Tap the time for the exact minute; slide for everything else.
+          Semantics(
+            button: true,
+            hint: 'Type an exact time',
+            child: InkWell(
+              borderRadius: radiusControl,
+              onTap: () async {
+                final picked = await _pickTime(_time);
+                if (picked != null) setState(() => _time = picked);
+              },
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Pickup time', style: context.text.titleSmall),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            formatTime(_startAt),
+                            style: context.text.displaySmall?.copyWith(
+                              fontSize: 42,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.edit_outlined, color: t.route),
+                  const SizedBox(width: 8),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 14),
-          ChoiceRow(
+          const SizedBox(height: 6),
+          TimeSlider(
+            value: _time,
+            earliest: !editing && _day == today ? TimeOfDay.now() : null,
+            onChanged: (v) => setState(() => _time = v),
+          ),
+          const SizedBox(height: 18),
+          Segmented(
             options: const ['One way', 'Round trip'],
             selected: _roundTrip ? 'Round trip' : 'One way',
             onSelected: (v) => setState(() => _roundTrip = v == 'Round trip'),
@@ -336,14 +383,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                     : null,
                 icon: const Icon(Icons.remove),
               ),
-              SizedBox(
-                width: 44,
-                child: Text(
-                  '$_passengers',
-                  textAlign: TextAlign.center,
-                  style: context.text.titleLarge,
-                ),
-              ),
+              const SizedBox(width: 8),
               IconButton.outlined(
                 tooltip: 'One more',
                 onPressed: _passengers < 60
@@ -352,6 +392,11 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                 icon: const Icon(Icons.add),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          PeopleSlider(
+            value: _passengers,
+            onChanged: (v) => setState(() => _passengers = v),
           ),
           const SizedBox(height: 14),
           TextField(
@@ -400,7 +445,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
               children: [
                 Text(
                   missing ??
-                      'Pickup ${formatDateTime(_startAt!)}'
+                      'Pickup ${formatDateTime(_startAt)}'
                           '${_returnAt == null ? ', one way' : ', back by ${formatTime(_returnAt!)}'}',
                   style: context.text.bodySmall?.copyWith(color: t.fg2),
                 ),

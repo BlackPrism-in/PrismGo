@@ -29,6 +29,8 @@ class PrismGoApp extends ConsumerWidget {
       title: 'PrismGo',
       theme: appTheme,
       darkTheme: appDarkTheme,
+      themeAnimationDuration: const Duration(milliseconds: 500),
+      themeAnimationCurve: Curves.easeInOut,
       themeMode: ref.watch(preferencesProvider).theme,
       routerConfig: ref.watch(routerProvider),
       debugShowCheckedModeBanner: false,

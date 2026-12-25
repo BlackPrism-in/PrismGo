@@ -5,7 +5,7 @@ import 'package:prismgo_api/prismgo_api.dart';
 import '../../app/theme.dart';
 import '../../core/phone.dart';
 import '../../core/preferences.dart';
-import '../../shared/widgets.dart';
+import '../../shared/motion.dart';
 import '../auth/session_controller.dart';
 
 const _roleLabels = {
@@ -16,12 +16,12 @@ const _roleLabels = {
 };
 
 const _themes = {
-  ThemeMode.system: 'Same as phone',
+  ThemeMode.system: 'Auto',
   ThemeMode.light: 'Light',
   ThemeMode.dark: 'Dark',
 };
 const _maps = {
-  MapLook.app: 'Same as app',
+  MapLook.app: 'Like the app',
   MapLook.light: 'Light',
   MapLook.dark: 'Dark',
 };
@@ -76,16 +76,23 @@ class _Look extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('App colours', style: context.text.titleSmall),
-        ChoiceRow(
+        const SizedBox(height: 8),
+        Segmented(
+          icons: const [
+            Icons.brightness_auto_outlined,
+            Icons.wb_sunny_outlined,
+            Icons.nightlight_outlined,
+          ],
           options: _themes.values.toList(),
           selected: _themes[now.theme],
           onSelected: (o) => change.set(
             theme: _themes.entries.firstWhere((e) => e.value == o).key,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         Text('Map colours', style: context.text.titleSmall),
-        ChoiceRow(
+        const SizedBox(height: 8),
+        Segmented(
           options: _maps.values.toList(),
           selected: _maps[now.map],
           onSelected: (o) => change.set(

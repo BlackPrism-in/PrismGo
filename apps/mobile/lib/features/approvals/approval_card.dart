@@ -6,6 +6,7 @@ import 'package:prismgo_api/prismgo_api.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../shared/format.dart';
+import '../../shared/motion.dart';
 import '../../shared/trip.dart';
 import '../../shared/widgets.dart';
 import '../requests/decision_sheet.dart';
@@ -105,23 +106,18 @@ class _ApprovalCardState extends ConsumerState<ApprovalCard> {
                 Row(
                   children: [
                     Expanded(
-                      child: FilledButton(
-                        onPressed: _busy ? null : _approve,
-                        child: Text(_busy ? 'Approving…' : 'Approve'),
+                      child: SlideToConfirm(
+                        label: 'Approve',
+                        busyLabel: 'Approving…',
+                        onConfirm: _approve,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _busy
-                            ? null
-                            : () => showDecisionSheet(
-                                context,
-                                r,
-                                Decision.reject,
-                              ),
-                        child: const Text('Decline'),
-                      ),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () =>
+                                showDecisionSheet(context, r, Decision.reject),
+                      child: const Text('Decline'),
                     ),
                   ],
                 ),

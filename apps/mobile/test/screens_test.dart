@@ -9,6 +9,7 @@ import 'package:prismgo/features/notifications/notifications_screen.dart';
 import 'package:prismgo/features/requests/request_detail_screen.dart';
 import 'package:prismgo/features/requests/place_field.dart';
 import 'package:prismgo/features/requests/request_form_screen.dart';
+import 'package:prismgo/shared/motion.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
 import 'fakes.dart';
@@ -45,12 +46,88 @@ void main() {
     );
 
     expect(find.text('Waiting for you (1)'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Approve'));
+    await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
 
     // One tap, no dialog.
     expect(fake.calls, ['approve:r1:']);
     expect(find.text("Approved Rahul Requester's trip"), findsOneWidget);
+  });
+
+  testWidgets('sliding approves only when it reaches the end', (tester) async {
+    FakeActions? fake;
+    await pump(
+      tester,
+      const ApprovalsScreen(),
+      offline(
+        session: FakeSession(me(roles: const [Role.hod])),
+        pending: [
+          request(actions: const ['approve', 'reject', 'cancel']),
+        ],
+        actions: (ref) => fake = FakeActions(ref),
+      ),
+    );
+    final slide = find.byType(SlideToConfirm);
+    final from = tester.getTopLeft(slide) + const Offset(20, 26);
+    final room = tester.getSize(slide).width;
+    await tester.dragFrom(from, Offset(room * 0.4, 0));
+    await tester.pumpAndSettle();
+    expect(fake?.calls ?? const [], isEmpty);
+    await tester.dragFrom(from, Offset(room, 0));
+    await tester.pumpAndSettle();
+    expect(fake!.calls, ['approve:r1:']);
+  });
+
+  testWidgets('sliders follow the finger and never go into the past', (
+    tester,
+  ) async {
+    var time = const TimeOfDay(hour: 12, minute: 0);
+    var people = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, set) => Column(
+              children: [
+                TimeSlider(
+                  value: time,
+                  earliest: const TimeOfDay(hour: 9, minute: 5),
+                  onChanged: (v) => set(() => time = v),
+                ),
+                PeopleSlider(
+                  value: people,
+                  onChanged: (v) => set(() => people = v),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final box = tester.getRect(find.byType(TimeSlider));
+    await tester.dragFrom(
+      Offset(box.center.dx, box.top + 24),
+      Offset(-box.width, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(time, const TimeOfDay(hour: 9, minute: 15));
+
+    final seats = tester.getRect(find.byType(PeopleSlider));
+    await tester.tapAt(Offset(seats.right - 24, seats.center.dy));
+    await tester.pumpAndSettle();
+    expect(people, 12);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('People travelling')),
+      matchesSemantics(
+        label: 'People travelling',
+        value: '12',
+        increasedValue: '12',
+        decreasedValue: '11',
+        isSlider: true,
+        hasDecreaseAction: true,
+      ),
+    );
   });
 
   testWidgets('HOD approves with a note from the trip', (tester) async {
@@ -179,7 +256,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Decline'));
+    await tester.tap(find.widgetWithText(TextButton, 'Decline'));
     await tester.pumpAndSettle();
     final decline = find.widgetWithText(FilledButton, 'Decline');
     expect(tester.widget<FilledButton>(decline).onPressed, isNull);

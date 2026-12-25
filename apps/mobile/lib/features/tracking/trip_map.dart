@@ -134,20 +134,23 @@ class _MapBody extends StatelessWidget {
                 markers: [
                   _stop(pickup, 'P', Colors.white, Tokens.mapRoute),
                   _stop(drop, 'D', Tokens.mapRoute, Colors.white),
-                  if (vehicle != null && live)
-                    Marker(
-                      point: vehicle,
-                      width: 34,
-                      height: 34,
-                      child: VehicleDot(
-                        color: track.status == TripStatus.inProgress
-                            ? Tokens.action
-                            : Tokens.mint,
-                        heading: heading,
-                      ),
-                    ),
                 ],
               ),
+              if (vehicle != null && live)
+                GlidingMarker(
+                  point: vehicle,
+                  marker: (now) => Marker(
+                    point: now,
+                    width: 34,
+                    height: 34,
+                    child: VehicleDot(
+                      color: track.status == TripStatus.inProgress
+                          ? Tokens.action
+                          : Tokens.mint,
+                      heading: heading,
+                    ),
+                  ),
+                ),
               const MapCredit(),
             ],
           ),

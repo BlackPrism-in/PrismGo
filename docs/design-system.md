@@ -112,10 +112,11 @@ moves only for show in screens people use all day.
   in 200 to 400 ms; only trip progress takes longer (1.1 s), because the ride is the message.
 - **Sliders for ranges and choices.** `TimeSlider` (a day from midnight to midnight),
   `PeopleSlider` (seats that fill), `Segmented` (two to four answers), all in
-  `components/ui/sliders.tsx`. Exact values can always be typed as well.
+  `components/ui/sliders.tsx` and, for the phone app, `lib/shared/motion.dart`. Exact values can
+  always be typed as well.
 - **`SlideToConfirm`** for a decision that tells other people something, such as approving. A tap,
   click or Enter drives the car to the end by itself, so dragging is never required. Don't use it
   for work someone repeats all day, such as booking vehicles.
 - **The car** (`CarTop`) always means "where we are now": trip progress, the day on Today, messages.
-- **The city** (`lib/city.ts`) is for signed-out pages only. It pauses when off screen.
+- **The city** (`lib/city.ts`, `features/auth/city.dart`) is for signed-out pages only. It pauses when off screen.
 - **Reduce motion** turns all of this off. Check it for anything new.

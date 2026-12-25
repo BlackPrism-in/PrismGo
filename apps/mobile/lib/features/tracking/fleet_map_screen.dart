@@ -124,42 +124,42 @@ class _FleetMapScreenState extends ConsumerState<FleetMapScreen> {
             ),
             children: [
               const StreetTiles(),
-              MarkerLayer(
-                markers: [
-                  for (final v in located)
-                    Marker(
-                      point: at(v),
-                      width: 160,
-                      height: 66,
-                      child: GestureDetector(
-                        onTap: () => _focus(v),
-                        child: Column(
-                          children: [
-                            SizedBox.square(
-                              dimension: 34,
-                              child: VehicleDot(
-                                color: switch (_stateOf(v)) {
-                                  _State.onTrip => Tokens.action,
-                                  _State.free => Tokens.mint,
-                                  _State.stale => Tokens.mapStale,
-                                },
-                                heading: v.position!.heading?.toDouble(),
-                              ),
+              for (final v in located)
+                GlidingMarker(
+                  key: ValueKey(v.id),
+                  point: at(v),
+                  marker: (now) => Marker(
+                    point: now,
+                    width: 160,
+                    height: 66,
+                    child: GestureDetector(
+                      onTap: () => _focus(v),
+                      child: Column(
+                        children: [
+                          SizedBox.square(
+                            dimension: 34,
+                            child: VehicleDot(
+                              color: switch (_stateOf(v)) {
+                                _State.onTrip => Tokens.action,
+                                _State.free => Tokens.mint,
+                                _State.stale => Tokens.mapStale,
+                              },
+                              heading: v.position!.heading?.toDouble(),
                             ),
-                            const SizedBox(height: 2),
-                            // Markers have a fixed size; shrink, never cut the number.
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Plate(v.regNo),
-                              ),
+                          ),
+                          const SizedBox(height: 2),
+                          // Markers have a fixed size; shrink, never cut the number.
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Plate(v.regNo),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                ],
-              ),
+                  ),
+                ),
               const MapCredit(),
             ],
           ),

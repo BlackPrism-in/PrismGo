@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:prismgo_api/prismgo_api.dart';
@@ -6,6 +7,7 @@ import 'package:prismgo_api/prismgo_api.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../shared/format.dart';
+import '../../shared/motion.dart';
 import '../../shared/trip.dart';
 import '../../shared/widgets.dart';
 import '../requests/requests_providers.dart';
@@ -299,19 +301,40 @@ class _Option extends StatelessWidget {
           ),
           child: InkWell(
             borderRadius: radiusControl,
-            onTap: enabled ? onTap : null,
+            onTap: enabled
+                ? () {
+                    HapticFeedback.selectionClick();
+                    onTap();
+                  }
+                : null,
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
-                  Icon(
-                    selected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: selected ? t.route : t.lineStrong,
-                    size: 22,
+                  // The tick that lands on the chosen row.
+                  AnimatedContainer(
+                    duration: Duration(milliseconds: calm(context) ? 0 : 320),
+                    curve: travel,
+                    width: selected ? 38 : 0,
+                    height: 26,
+                    alignment: Alignment.centerLeft,
+                    clipBehavior: Clip.hardEdge,
+                    decoration: const BoxDecoration(),
+                    child: AnimatedScale(
+                      scale: selected ? 1 : 0,
+                      duration: Duration(milliseconds: calm(context) ? 0 : 380),
+                      curve: land,
+                      child: const CircleAvatar(
+                        radius: 13,
+                        backgroundColor: Tokens.action,
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 19,
+                          color: Tokens.onAction,
+                        ),
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 12),
                   // Long names wrap; the note takes what is left.
                   Expanded(
                     flex: 3,
