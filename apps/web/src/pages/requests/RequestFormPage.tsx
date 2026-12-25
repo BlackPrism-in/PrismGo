@@ -1,19 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowDownUp, Minus, Plus } from 'lucide-react';
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { ArrowDownUp } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { hasRole, useMe } from '../../auth/auth-context';
 import { PlaceInput } from '../../components/PlaceInput';
 import {
   Button,
   ErrorBanner,
-  Field,
   Input,
   PageHeader,
   Skeleton,
   Suggestions,
   TextField,
 } from '../../components/ui';
+import { clock } from '../../lib/clock';
+import { PeopleSlider, Segmented, TimeSlider } from '../../components/ui/sliders';
 import { toast } from '../../lib/toast';
 import { patch, post } from '../../lib/api';
 import { formatDay, fromLocalInput, toLocalInput } from '../../lib/format';
@@ -56,7 +57,6 @@ function RequestForm({
   const me = useMe();
   const qc = useQueryClient();
   const mine = useRequests('scope=mine');
-  const ids = useId();
   // Read once: today and tomorrow must not shift while someone fills in the form.
   const [days] = useState(() => {
     const now = Date.now();
@@ -73,8 +73,17 @@ function RequestForm({
   const [drop, setDrop] = useState<Place | null>(template?.drop ?? null);
   /** Changes on swap, so both fields reload their text. */
   const [swaps, setSwaps] = useState(0);
-  const [date, setDate] = useState(start ? start.slice(0, 10) : today);
-  const [time, setTime] = useState(start.slice(11));
+  // An hour from now, or tomorrow morning when today is nearly over.
+  const [soon] = useState(() => {
+    const local = toLocalInput(
+      new Date(Math.ceil((Date.now() + 3_600_000) / 900_000) * 900_000).toISOString(),
+    );
+    return local.slice(0, 10) === today
+      ? { date: today, time: local.slice(11, 16) }
+      : { date: tomorrow, time: '09:00' };
+  });
+  const [date, setDate] = useState(start ? start.slice(0, 10) : soon.date);
+  const [time, setTime] = useState(start ? start.slice(11, 16) : soon.time);
   const [roundTrip, setRoundTrip] = useState(!!back);
   /** Empty means "same day as pickup". */
   const [backDate, setBackDate] = useState(back.slice(0, 10));
@@ -133,14 +142,13 @@ function RequestForm({
       await qc.invalidateQueries({ queryKey: ['requests'] });
       qc.setQueryData(['request', saved.id], saved);
       toast(existing ? 'Changes saved' : submit ? 'Request sent' : 'Draft saved');
-      void navigate(`/requests/${saved.id}`, { replace: true });
+      void navigate(`/requests/${saved.id}`, { replace: true, viewTransition: true });
     } catch (err) {
       setError(err);
       setBusy(false);
     }
   }
 
-  const dayOptions = ['Today', 'Tomorrow'];
   const dayValue = date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : '';
   const group = 'space-y-5 border-t border-line pt-6 first:border-t-0 first:pt-0';
 
@@ -158,7 +166,7 @@ function RequestForm({
       />
       <form
         onSubmit={(e) => void save(e, true)}
-        className="space-y-6 rounded-lg border border-line bg-surface p-5 sm:p-7"
+        className="space-y-7 rounded-[1.25rem] border border-line bg-surface p-5 sm:p-8"
       >
         <section aria-label="Where" className={group}>
           <PlaceInput
@@ -195,46 +203,64 @@ function RequestForm({
         </section>
 
         <section aria-label="When" className={group}>
-          <div className="space-y-1.5">
-            <span className="block font-semibold">Day</span>
-            <div className="flex flex-wrap items-center gap-2">
-              <Suggestions
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-56 flex-1">
+              <Segmented
                 label="Day"
-                options={dayOptions}
+                options={[
+                  { id: 'Today', label: 'Today' },
+                  { id: 'Tomorrow', label: 'Tomorrow' },
+                ]}
                 value={dayValue}
                 onPick={(d) => setDate(d === 'Today' ? today : tomorrow)}
               />
-              <Input
-                type="date"
-                aria-label="Another day"
-                className="!w-auto"
-                min={existing ? undefined : today}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
             </div>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TextField
-              label="Pickup time"
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              error={timeError}
-              required
+            <Input
+              type="date"
+              aria-label="Another day"
+              className="!w-auto"
+              min={existing ? undefined : today}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
             />
-            <div className="space-y-1.5">
-              <span className="block font-semibold">Coming back?</span>
-              <Suggestions
-                label="Coming back?"
-                options={['One way', 'Round trip']}
-                value={roundTrip ? 'Round trip' : 'One way'}
-                onPick={(v) => setRoundTrip(v === 'Round trip')}
+          </div>
+          <div>
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <span className="font-semibold">
+                Pickup time
+                <span className="block text-3xl font-extrabold tracking-tight">
+                  {time ? clock(time) : 'Not chosen'}
+                </span>
+              </span>
+              <Input
+                type="time"
+                aria-label="Exact pickup time"
+                className="!w-auto"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                aria-invalid={timeError ? true : undefined}
+                required
               />
             </div>
+            <TimeSlider
+              label="Pickup time"
+              value={time}
+              onChange={setTime}
+              earliest={!existing && date === today ? openedAt.slice(11, 16) : undefined}
+            />
+            {timeError && <p className="mt-1.5 text-xs text-bad">{timeError}</p>}
           </div>
+          <Segmented
+            label="Coming back?"
+            options={[
+              { id: 'one', label: 'One way' },
+              { id: 'round', label: 'Round trip' },
+            ]}
+            value={roundTrip ? 'round' : 'one'}
+            onPick={(v) => setRoundTrip(v === 'round')}
+          />
           {roundTrip && (
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="arrive grid gap-5 sm:grid-cols-2">
               <TextField
                 label="Return time"
                 type="time"
@@ -256,21 +282,18 @@ function RequestForm({
         </section>
 
         <section aria-label="Who and why" className={group}>
-          <Field label="People travelling" htmlFor={`${ids}-people`}>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                size="icon"
-                aria-label="One less"
-                disabled={passengers <= 1}
-                onClick={() => setPassengers(passengers - 1)}
-              >
-                <Minus aria-hidden size={18} />
-              </Button>
+          <div>
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <span className="font-semibold">
+                People travelling
+                <span className="block text-xs font-normal text-fg-3">
+                  More than 12? Type the number.
+                </span>
+              </span>
               <Input
-                id={`${ids}-people`}
                 type="number"
                 inputMode="numeric"
+                aria-label="Exact number of people"
                 min={1}
                 max={MAX_PEOPLE}
                 className="!w-20 text-center text-base font-bold"
@@ -279,17 +302,9 @@ function RequestForm({
                   setPassengers(Math.min(MAX_PEOPLE, Math.max(1, Number(e.target.value) || 1)))
                 }
               />
-              <Button
-                variant="secondary"
-                size="icon"
-                aria-label="One more"
-                disabled={passengers >= MAX_PEOPLE}
-                onClick={() => setPassengers(passengers + 1)}
-              >
-                <Plus aria-hidden size={18} />
-              </Button>
             </div>
-          </Field>
+            <PeopleSlider value={passengers} onChange={setPassengers} />
+          </div>
           <div className="space-y-2">
             <TextField
               label="Purpose"

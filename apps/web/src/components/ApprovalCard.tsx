@@ -5,6 +5,7 @@ import type { TripRequest } from '../lib/types';
 import { Link } from 'react-router';
 import { RouteLine } from './Route';
 import { Badge, Button, ErrorBanner } from './ui';
+import { SlideToConfirm } from './ui/sliders';
 import { toast } from '../lib/toast';
 
 /** Everything an HOD needs to decide, and the decision itself, without leaving the list. */
@@ -54,16 +55,11 @@ export function ApprovalCard({
         </div>
       )}
       <ErrorBanner error={action.error} />
-      <div className="mt-auto flex gap-2">
-        <Button className="flex-1" disabled={action.isPending} onClick={() => void approve()}>
-          {action.isPending ? 'Approving…' : 'Approve'}
-        </Button>
-        <Button
-          variant="secondary"
-          className="flex-1"
-          disabled={action.isPending}
-          onClick={() => onDecline(r)}
-        >
+      <div className="mt-auto flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <SlideToConfirm label="Approve" busyLabel="Approving…" onConfirm={approve} />
+        </div>
+        <Button variant="quiet" size="lg" disabled={action.isPending} onClick={() => onDecline(r)}>
           Decline
         </Button>
       </div>

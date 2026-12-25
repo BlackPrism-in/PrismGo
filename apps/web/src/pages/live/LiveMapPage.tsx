@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Marker, Popup } from 'react-leaflet';
+import { Popup } from 'react-leaflet';
 import { Link } from 'react-router';
-import { BaseMap, FitBounds, FlyTo } from '../../components/map/BaseMap';
+import { BaseMap, FitBounds, FlyTo, GlidingMarker } from '../../components/map/BaseMap';
 import { vehicleIcon, type VehicleState } from '../../components/map/icons';
 import { Plate } from '../../components/Plate';
 import {
@@ -64,13 +64,13 @@ export function LiveMapPage() {
           <div className="lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto">
             {isLoading && <Skeleton rows={4} />}
             {vehicles.length > 0 && (
-              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+              <ul className="arrive divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
                 {vehicles.map((v) => {
                   const state = STATE[stateOf(v)];
                   return (
                     <li
                       key={v.id}
-                      className={`relative p-4 ${focus?.id === v.id ? 'bg-route-soft' : v.position ? 'hover:bg-sunken' : ''}`}
+                      className={`relative p-4 transition-colors ${focus?.id === v.id ? 'bg-route-soft' : v.position ? 'hover:bg-sunken' : ''}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <button
@@ -116,7 +116,7 @@ export function LiveMapPage() {
               </ul>
             )}
           </div>
-          <BaseMap className="h-[52dvh] rounded-lg border border-line lg:h-[calc(100dvh-11rem)]">
+          <BaseMap className="h-[56dvh] rounded-[1.25rem] border border-line lg:h-[calc(100dvh-11rem)]">
             <FitBounds
               points={located.map((v) => [v.position!.lat, v.position!.lng])}
               fitKey={located
@@ -126,7 +126,7 @@ export function LiveMapPage() {
             />
             <FlyTo to={focus?.at ?? null} />
             {located.map((v) => (
-              <Marker
+              <GlidingMarker
                 key={v.id}
                 position={[v.position!.lat, v.position!.lng]}
                 icon={vehicleIcon(stateOf(v), v.position!.heading, v.regNo)}
@@ -142,7 +142,7 @@ export function LiveMapPage() {
                   <br />
                   {v.position!.speedKmh ?? 0} km/h, {timeAgo(v.position!.recordedAt)}
                 </Popup>
-              </Marker>
+              </GlidingMarker>
             ))}
           </BaseMap>
         </div>

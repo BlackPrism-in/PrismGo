@@ -10,6 +10,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { Link, type LinkProps } from 'react-router';
+import { useSlidingMark } from '../../lib/use-sliding-mark';
 
 type Variant = 'primary' | 'secondary' | 'quiet' | 'danger';
 type Size = 'md' | 'lg' | 'icon';
@@ -27,7 +28,7 @@ const SIZES: Record<Size, string> = {
   icon: 'h-11 w-11 shrink-0',
 };
 const buttonClass = (variant: Variant, size: Size, extra: string) =>
-  `inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors disabled:cursor-not-allowed ${SIZES[size]} ${VARIANTS[variant]} ${extra}`;
+  `inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-[color,background-color,scale] duration-200 ease-(--settle) enabled:active:scale-[0.96] disabled:cursor-not-allowed ${SIZES[size]} ${VARIANTS[variant]} ${extra}`;
 
 export function Button({
   variant = 'primary',
@@ -45,7 +46,13 @@ export function ButtonLink({
   className = '',
   ...props
 }: LinkProps & { variant?: Variant; size?: Size; className?: string }) {
-  return <Link className={buttonClass(variant, size, className)} {...props} />;
+  return (
+    <Link
+      viewTransition
+      className={buttonClass(variant, size, `active:scale-[0.96] ${className}`)}
+      {...props}
+    />
+  );
 }
 
 export function Field({
@@ -128,7 +135,7 @@ export function Suggestions({
           type="button"
           aria-pressed={value === o}
           onClick={() => onPick(o)}
-          className={`min-h-9 rounded-md border px-3 pt-0.5 text-sm ${
+          className={`min-h-10 rounded-full border px-4 pt-0.5 text-sm transition-[color,background-color,border-color,scale] duration-200 ease-(--settle) active:scale-95 ${
             value === o
               ? 'border-route bg-route-soft font-semibold text-route'
               : 'border-line bg-surface text-fg-2 hover:border-line-strong'
@@ -302,9 +309,16 @@ export function Tabs<T extends string>({
   value: T;
   onChange: (id: T) => void;
 }) {
+  const ref = useSlidingMark('[aria-selected=true]');
   return (
     <div className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-      <div role="tablist" aria-label={label} className="flex w-max min-w-full border-b border-line">
+      <div
+        ref={ref}
+        role="tablist"
+        aria-label={label}
+        className="relative flex w-max min-w-full border-b border-line"
+      >
+        <span aria-hidden className="slide-mark slide-mark-line rounded-full bg-route" />
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -312,10 +326,8 @@ export function Tabs<T extends string>({
             role="tab"
             aria-selected={value === t.id}
             onClick={() => onChange(t.id)}
-            className={`-mb-px flex min-h-11 items-center gap-2 border-b-[3px] px-3 pt-1 whitespace-nowrap ${
-              value === t.id
-                ? 'border-route font-bold text-fg'
-                : 'border-transparent text-fg-2 hover:text-fg'
+            className={`flex min-h-12 items-center gap-2 px-4 pt-0.5 whitespace-nowrap transition-colors ${
+              value === t.id ? 'font-bold text-fg' : 'text-fg-2 hover:text-fg'
             }`}
           >
             {t.label}

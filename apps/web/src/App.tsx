@@ -81,7 +81,7 @@ export function AppLayout() {
         Skip to content
       </a>
 
-      <aside className="sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto bg-sign text-on-sign md:flex">
+      <aside className="vt-side sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto bg-sign text-on-sign md:flex">
         <div className="flex h-16 items-center justify-between pr-3 pl-5 text-lg">
           <Logo />
           <NotificationBell />
@@ -115,7 +115,7 @@ export function AppLayout() {
         <NotificationBell />
       </header>
 
-      <main id="main" className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12">
+      <main id="main" className="vt-page min-w-0 flex-1 px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12">
         <div className="mx-auto max-w-6xl">
           <ApiStatus />
           <Outlet />
@@ -131,15 +131,26 @@ export function AppLayout() {
           return (
             <NavLink
               key={item.to}
+              viewTransition
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
                 `relative flex min-h-15 flex-1 flex-col items-center justify-center gap-1 text-xs ${isActive ? 'font-bold text-route' : 'text-fg-2'}`
               }
             >
-              <item.icon aria-hidden size={22} />
-              {item.label}
-              {count > 0 && <Count n={count} className="absolute top-1.5 left-[calc(50%+6px)]" />}
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={`flex h-8 w-14 items-center justify-center rounded-full transition-[background-color,scale] duration-300 ease-(--settle) ${isActive ? 'scale-100 bg-route-soft' : 'scale-90'}`}
+                  >
+                    <item.icon aria-hidden size={22} />
+                  </span>
+                  {item.label}
+                  {count > 0 && (
+                    <Count n={count} className="absolute top-1.5 left-[calc(50%+6px)]" />
+                  )}
+                </>
+              )}
             </NavLink>
           );
         })}
@@ -150,7 +161,9 @@ export function AppLayout() {
             overflow.some((i) => pathname.startsWith(i.to)) ? 'font-bold text-route' : 'text-fg-2'
           }`}
         >
-          <Menu aria-hidden size={22} />
+          <span className="flex h-8 items-center">
+            <Menu aria-hidden size={22} />
+          </span>
           More
         </button>
       </nav>
@@ -159,6 +172,7 @@ export function AppLayout() {
           {overflow.map((item) => (
             <NavLink
               key={item.to}
+              viewTransition
               to={item.to}
               onClick={() => setMore(false)}
               className="flex min-h-12 items-center gap-3 rounded-md px-2 text-base font-semibold hover:bg-sunken"
@@ -188,19 +202,30 @@ function Count({ n, className = '' }: { n: number; className?: string }) {
 function SideLink({ item, count }: { item: Item; count: number }) {
   return (
     <NavLink
+      viewTransition
       to={item.to}
       end={item.to === '/'}
       className={({ isActive }) =>
-        `flex min-h-10 items-center gap-3 rounded-md px-3 pt-0.5 focus-visible:outline-sign-mark ${
+        `relative flex min-h-11 items-center gap-3 rounded-md px-3 pt-0.5 transition-colors focus-visible:outline-sign-mark ${
           isActive
-            ? 'bg-sign-2 font-bold text-on-sign shadow-[inset_3px_0_0_var(--c-sign-mark)]'
+            ? 'bg-sign-2 font-bold text-on-sign'
             : 'text-on-sign-2 hover:bg-sign-2 hover:text-on-sign'
         }`
       }
     >
-      <item.icon aria-hidden size={18} className="-mt-0.5" />
-      <span className="flex-1">{item.label}</span>
-      {count > 0 && <Count n={count} />}
+      {({ isActive }) => (
+        <>
+          {isActive && (
+            <span
+              aria-hidden
+              className="vt-mark absolute inset-y-2 left-0 w-1 rounded-full bg-action"
+            />
+          )}
+          <item.icon aria-hidden size={18} className="-mt-0.5" />
+          <span className="flex-1">{item.label}</span>
+          {count > 0 && <Count n={count} />}
+        </>
+      )}
     </NavLink>
   );
 }

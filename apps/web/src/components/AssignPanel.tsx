@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { formatDay, formatTime } from '../lib/format';
@@ -104,9 +105,9 @@ export function AssignPanel({
     .sort((a, b) => Number(b.free) - Number(a.free));
 
   const option = (selected: boolean, usable: boolean) =>
-    `relative flex min-h-13 items-center gap-3 rounded-md border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-route ${
+    `relative flex min-h-14 items-center gap-3 rounded-md border-2 px-3 py-2 transition-[background-color,border-color,scale] duration-200 ease-(--settle) has-focus-visible:outline-2 has-focus-visible:outline-route ${
       selected ? 'border-route bg-route-soft' : 'border-line bg-surface'
-    } ${usable ? 'cursor-pointer hover:border-line-strong' : 'cursor-not-allowed bg-sunken text-fg-3'}`;
+    } ${usable ? 'cursor-pointer hover:border-line-strong active:scale-[0.98]' : 'cursor-not-allowed bg-sunken text-fg-3'}`;
 
   return (
     <form onSubmit={submit} className="space-y-5">
@@ -134,18 +135,19 @@ export function AssignPanel({
                 </Link>
               </p>
             )}
-            <div className="space-y-2">
+            <div className="arrive space-y-2">
               {vehicles.map((v) => (
                 <label key={v.id} className={option(vehicleId === v.id, v.usable)}>
                   <input
                     type="radio"
                     name="vehicle"
                     value={v.id}
-                    className="h-4 w-4"
+                    className="sr-only"
                     checked={vehicleId === v.id}
                     disabled={!v.usable}
                     onChange={() => pickVehicle(v.id)}
                   />
+                  <Chosen on={vehicleId === v.id} />
                   <span className={v.usable ? 'flex' : 'flex opacity-60'}>
                     <Plate regNo={v.regNo} />
                   </span>
@@ -165,14 +167,14 @@ export function AssignPanel({
                 with their WhatsApp number, then come back.
               </p>
             )}
-            <div className="space-y-2">
+            <div className="arrive space-y-2">
               {drivers.map((d) => (
                 <label key={d.id} className={option(driverId === d.id, d.free)}>
                   <input
                     type="radio"
                     name="driver"
                     value={d.id}
-                    className="h-4 w-4"
+                    className="sr-only"
                     checked={driverId === d.id}
                     disabled={!d.free}
                     onChange={() => {
@@ -180,6 +182,7 @@ export function AssignPanel({
                       setSuggested(false);
                     }}
                   />
+                  <Chosen on={driverId === d.id} />
                   <span className="font-semibold">{d.name}</span>
                   <span className="ml-auto text-right text-xs">{d.note}</span>
                 </label>
@@ -213,5 +216,19 @@ export function AssignPanel({
         )}
       </div>
     </form>
+  );
+}
+
+/** The tick that lands on the chosen row. The row itself is the control. */
+function Chosen({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={`flex h-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-action text-on-action transition-[width,scale,margin] duration-300 ease-(--settle) ${
+        on ? 'w-6 scale-100' : '-mr-3 w-0 scale-50'
+      }`}
+    >
+      <Check size={15} strokeWidth={3.5} />
+    </span>
   );
 }

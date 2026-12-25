@@ -3,17 +3,11 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { hasRole, MASTER_DATA_ROLES, useMe } from '../auth/auth-context';
 import { ApprovalCard } from '../components/ApprovalCard';
+import { DayRail } from '../components/DayRail';
 import { DecisionDialog } from '../components/DecisionDialog';
 import { TripList } from '../components/TripList';
 import { TripTicket } from '../components/TripTicket';
-import {
-  ButtonLink,
-  EmptyState,
-  ErrorBanner,
-  PageHeader,
-  SectionTitle,
-  Skeleton,
-} from '../components/ui';
+import { ButtonLink, EmptyState, ErrorBanner, SectionTitle, Skeleton } from '../components/ui';
 import { formatDay } from '../lib/format';
 import { useRequests } from '../lib/queries';
 import { sortTrips } from '../lib/trip';
@@ -37,18 +31,23 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader
-        title={`Hello, ${me.name.split(' ')[0]}`}
-        description={today}
-        action={
-          canRequest ? (
-            <ButtonLink to="/requests/new" className="md:hidden">
+      <header className="mb-8 rounded-[1.25rem] bg-sign px-5 pt-6 pb-5 text-on-sign sm:px-8 sm:pt-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Hello, {me.name.split(' ')[0]}
+            </h1>
+            <p className="mt-1 text-base text-on-sign-2">{today}</p>
+          </div>
+          {canRequest && (
+            <ButtonLink to="/requests/new" size="lg" className="md:hidden">
               <Plus aria-hidden size={18} />
               Request a vehicle
             </ButtonLink>
-          ) : undefined
-        }
-      />
+          )}
+        </div>
+        <TodayRail manager={isManager} />
+      </header>
       <div className="space-y-10">
         {hasRole(me, 'hod') && <ToApprove />}
         {isManager && <TransportToday />}
@@ -56,6 +55,17 @@ export function DashboardPage() {
       </div>
     </>
   );
+}
+
+const ON_RAIL = new Set(['approved', 'assigned', 'in_progress', 'completed']);
+
+/** Today's pickups on the day's line: every trip for the transport desk, your own otherwise. */
+function TodayRail({ manager }: { manager: boolean }) {
+  const { data } = useRequests(manager ? 'scope=all' : 'scope=mine');
+  const trips = (data ?? []).filter(
+    (r) => ON_RAIL.has(r.status) && formatDay(r.startAt) === 'Today',
+  );
+  return <DayRail trips={trips} />;
 }
 
 function ToApprove() {
@@ -68,7 +78,7 @@ function ToApprove() {
   return (
     <section>
       <SectionTitle count={upcoming.length}>Waiting for your approval</SectionTitle>
-      <ul className="grid gap-4 lg:grid-cols-2">
+      <ul className="arrive grid gap-4 lg:grid-cols-2">
         {upcoming.slice(0, 4).map((r) => (
           <ApprovalCard key={r.id} request={r} onDecline={setDeclining} />
         ))}

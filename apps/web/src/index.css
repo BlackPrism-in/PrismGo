@@ -120,6 +120,10 @@
   --text-3xl--line-height: 1.04;
 
   /* Controls are tight like a sign plate; panels a little softer. */
+  /* The public page's opening line only. */
+  --text-4xl: clamp(2.9rem, 1rem + 6.6vw, 7rem);
+  --text-4xl--line-height: 0.95;
+
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 10px;
@@ -149,22 +153,385 @@
   }
 }
 
-/* Side sheet and dialog: move only to show where they came from. */
+/*
+ * Motion. Things travel along a route: they start quickly and settle, like a car pulling in.
+ * --go for things that move, --settle for things that land.
+ */
+:root {
+  --go: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --settle: cubic-bezier(0.34, 1.45, 0.5, 1);
+}
+
+/* Sliding marker behind a chosen segment or under a chosen tab (useSlidingMark). */
+.slide-mark {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0;
+  width: var(--mark-w, 0);
+  opacity: var(--mark-on, 0);
+  transform: translateX(var(--mark-x, 0));
+}
+.mark-ready > .slide-mark {
+  transition:
+    transform 380ms var(--settle),
+    width 380ms var(--settle),
+    opacity 150ms;
+}
+.slide-mark-line {
+  top: auto;
+  bottom: 0;
+  height: 3px;
+}
+
+/* Sliders: the drawing is ours, the control underneath is the browser's. */
+.ghost-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+}
+.ghost-range:active {
+  cursor: grabbing;
+}
+.ghost-range::-webkit-slider-thumb {
+  width: 3rem;
+  height: 3rem;
+}
+.ghost-range::-moz-range-thumb {
+  width: 3rem;
+  height: 3rem;
+}
+.slide-thumb {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  display: flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #fff6da;
+  box-shadow: 0 2px 8px rgb(6 44 35 / 0.35);
+  translate: -50% -50%;
+  transition: scale 220ms var(--settle);
+}
+.group\/track:hover .slide-thumb {
+  scale: 1.06;
+}
+.group\/track:active .slide-thumb {
+  scale: 1.16;
+}
+.day-track {
+  background: linear-gradient(
+    90deg,
+    #1d2f55 0%,
+    #2c3f6e 19%,
+    #f3a77c 26%,
+    #ffe2a0 34%,
+    #bfe6ef 50%,
+    #ffe2a0 68%,
+    #f08a5d 76%,
+    #3a3a6b 83%,
+    #1d2f55 100%
+  );
+}
+
+/* Drive the car to the end to confirm. */
+.slide-road {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 3.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--c-action);
+  color: var(--c-on-action);
+  font-weight: 700;
+  touch-action: pan-y;
+  user-select: none;
+  container-type: inline-size;
+}
+.slide-road:disabled {
+  background: var(--c-sunken);
+  color: var(--c-fg-3);
+  cursor: not-allowed;
+}
+.slide-road-car {
+  position: absolute;
+  inset: 0.25rem auto 0.25rem 0.25rem;
+  display: flex;
+  width: 3rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--c-on-action);
+  transform: translateX(calc((100cqw - 3.5rem) * var(--drive)));
+  transition: transform 380ms var(--go);
+}
+.slide-road-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #0b5f4b;
+  clip-path: inset(0 calc((100cqw - 3.5rem) * (1 - var(--drive))) 0 0 round 999px);
+  opacity: calc(var(--drive) * 8);
+  transition: clip-path 380ms var(--go);
+}
+.is-held .slide-road-car,
+.is-held .slide-road-fill {
+  transition: none;
+}
+.slide-road-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.15rem 3.25rem 0;
+}
+.is-done .slide-road-label {
+  color: #fff6da;
+}
+.slide-road-end {
+  position: absolute;
+  top: 50%;
+  right: 1.1rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+  background: currentColor;
+  translate: 0 -50%;
+}
+.is-done .slide-road-end {
+  background: none;
+}
+.slide-road:hover:not(:disabled, .is-held, .is-done) .slide-road-car {
+  transform: translateX(calc((100cqw - 3.5rem) * var(--drive) + 6px));
+}
+
+/* Trip progress: the line fills and the car rides to where the trip is now. */
+.ride-fill {
+  transition: width 1100ms var(--go);
+}
+.ride-car {
+  transition: left 1100ms var(--go);
+}
+@starting-style {
+  .ride-fill {
+    width: 0;
+  }
+  .ride-car {
+    left: 10%;
+  }
+}
+.ride-live::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  content: '';
+  animation: ping 1.8s var(--go) infinite;
+  box-shadow: 0 0 0 2px var(--c-route);
+}
+@keyframes ping {
+  to {
+    scale: 1.7;
+    opacity: 0;
+  }
+}
+
+/* The route draws itself from pickup to drop. */
+.route-draw {
+  transform-origin: top;
+  animation: route-draw 700ms var(--go) both;
+}
+.route-stop {
+  animation: route-stop 420ms 480ms var(--settle) both;
+}
+@keyframes route-draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes route-stop {
+  from {
+    scale: 0;
+  }
+}
+
+/* Rows arrive one after another the first time a list shows. */
+.arrive > * {
+  animation: arrive 420ms var(--go) both;
+}
+.arrive > :nth-child(2) {
+  animation-delay: 45ms;
+}
+.arrive > :nth-child(3) {
+  animation-delay: 90ms;
+}
+.arrive > :nth-child(4) {
+  animation-delay: 135ms;
+}
+.arrive > :nth-child(n + 5) {
+  animation-delay: 180ms;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+/* A code digit lands in its box. */
+.digit-in {
+  animation: digit-in 260ms var(--settle);
+}
+@keyframes digit-in {
+  from {
+    scale: 0.4;
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.shake {
+  animation: shake 360ms;
+}
+@keyframes shake {
+  20%,
+  60% {
+    translate: -7px 0;
+  }
+  40%,
+  80% {
+    translate: 7px 0;
+  }
+}
+
+/* Dialogs grow from the middle, sheets drive in from the edge. */
+dialog[open] {
+  animation: dialog-in 320ms var(--settle);
+}
 dialog[data-kind='sheet'][open] {
-  animation: sheet-in 180ms ease-out;
+  animation: sheet-in 380ms var(--go);
+}
+dialog[open]::backdrop {
+  animation: fade-in 220ms;
+}
+@keyframes dialog-in {
+  from {
+    scale: 0.94;
+    opacity: 0;
+  }
 }
 @keyframes sheet-in {
   from {
-    transform: translateX(24px);
-    opacity: 0;
+    transform: translateX(100%);
   }
 }
 @media (max-width: 639px) {
   @keyframes sheet-in {
     from {
-      transform: translateY(24px);
-      opacity: 0;
+      transform: translateY(100%);
     }
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Changing page: the frame stays, the page slides over. */
+.vt-side {
+  view-transition-name: side;
+}
+.vt-page {
+  view-transition-name: page;
+}
+.vt-mark {
+  view-transition-name: nav-mark;
+}
+::view-transition-group(nav-mark) {
+  animation-duration: 380ms;
+  animation-timing-function: var(--settle);
+}
+::view-transition-old(page) {
+  animation: page-out 130ms ease-in both;
+}
+::view-transition-new(page) {
+  animation: page-in 340ms 60ms var(--go) both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    translate: -12px 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 28px 0;
+  }
+}
+
+/* Day to night: the new colours spread from where you touched. */
+:root.theme-spread::view-transition-group(*) {
+  animation: none;
+}
+:root.theme-spread::view-transition-old(*),
+:root.theme-spread::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root.theme-spread :is(.vt-side, .vt-page, .vt-mark) {
+  view-transition-name: none;
+}
+:root.theme-spread::view-transition-new(root) {
+  animation: spread 620ms var(--go);
+}
+@keyframes spread {
+  from {
+    clip-path: circle(0 at var(--spread-x, 50%) var(--spread-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--spread-x, 50%) var(--spread-y, 50%));
+  }
+}
+
+/* Live vehicles breathe on the map. */
+.vehicle-live::before {
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border-radius: 999px;
+  background: #fc6b3f;
+  content: '';
+  animation: ping 1.8s var(--go) infinite;
+}
+
+/* Public page: a line crosses each role as it comes into view. */
+.lane::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--c-route);
+  content: '';
+  transform-origin: left;
+}
+@supports (animation-timeline: view()) {
+  .lane::before {
+    animation: lane linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 40%;
+  }
+}
+@keyframes lane {
+  from {
+    transform: scaleX(0);
   }
 }
 
@@ -182,6 +549,104 @@ dialog[data-kind='sheet'][open] {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* The public page's road: a slider the visitor can drive. */
+.drive-road-line,
+.drive-road-done {
+  position: absolute;
+  top: calc(50% - 2px);
+  left: 1.75rem;
+  width: calc(100% - 3.5rem);
+  height: 4px;
+  border-radius: 9px;
+  background: repeating-linear-gradient(90deg, #b9d9cf 0 10px, transparent 10px 20px);
+  opacity: 0.55;
+}
+.drive-road-done {
+  width: calc((100% - 3.5rem) * var(--p, 0));
+  background: var(--c-action);
+  opacity: 1;
+}
+.drive-road-car {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: calc(1.75rem + (100% - 3.5rem) * var(--p, 0));
+  display: flex;
+  width: 3.5rem;
+  height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--c-action);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.35);
+  translate: -50% -50%;
+  transition: scale 220ms var(--settle);
+}
+.drive-road:hover .drive-road-car {
+  scale: 1.08;
+}
+.drive-road:active .drive-road-car {
+  scale: 1.18;
+}
+.drive-road:has(:focus-visible) .drive-road-car {
+  outline: 3px solid #fff6da;
+  outline-offset: 3px;
+}
+/* Keeps words readable over the city: from the left on wide screens, from below on phones. */
+.city-shade {
+  background: linear-gradient(0deg, #0a3d31 38%, transparent 68%);
+}
+@media (min-width: 768px) {
+  .city-shade {
+    background:
+      linear-gradient(0deg, #0a3d31 8%, transparent 30%),
+      linear-gradient(90deg, #0a3d31 22%, transparent 58%);
+  }
+}
+.sign-shade {
+  background: linear-gradient(0deg, #0a3d31 6%, transparent 55%, rgb(10 61 49 / 0.7));
+}
+
+/* The tear line of a trip ticket, with the two punched notches. */
+.ticket-tear {
+  border-top: 2px dashed var(--c-line);
+}
+.ticket-tear::before,
+.ticket-tear::after {
+  position: absolute;
+  top: -0.7rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: var(--c-canvas);
+  content: '';
+}
+.ticket-tear::before {
+  left: -0.75rem;
+}
+.ticket-tear::after {
+  right: -0.75rem;
+}
+
+/* A message drives in from the left and brakes. */
+.toast-in {
+  animation: toast-in 520ms var(--settle);
+}
+@keyframes toast-in {
+  from {
+    translate: -60vw 0;
+    opacity: 0;
   }
 }

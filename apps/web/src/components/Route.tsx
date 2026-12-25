@@ -1,6 +1,7 @@
 import { splitPlace, STATUS, stopReached, STOPS } from '../lib/trip';
 import type { Place, RequestStatus } from '../lib/types';
 import { Badge } from './ui';
+import { CarTop } from './ui/sliders';
 
 /** Pickup and drop, joined by the line the vehicle will drive. */
 export function RouteLine({
@@ -28,8 +29,8 @@ export function RouteLine({
     <div className="grid grid-cols-[14px_minmax(0,1fr)] gap-x-3">
       <div aria-hidden className="relative row-span-2 flex flex-col items-center py-[5px]">
         <span className="h-3 w-3 shrink-0 rounded-full border-[3px] border-route" />
-        <span className="my-0.5 w-[3px] flex-1 rounded-full bg-route" />
-        <span className="mb-[1.15rem] h-3 w-3 shrink-0 rounded-[2px] bg-route" />
+        <span className="route-draw my-0.5 w-[3px] flex-1 rounded-full bg-route" />
+        <span className="route-stop mb-[1.15rem] h-3 w-3 shrink-0 rounded-[2px] bg-action" />
       </div>
       {stop(pickup, 'Pickup')}
       <div className="pt-2.5">{stop(drop, 'Drop')}</div>
@@ -41,42 +42,49 @@ export function RouteLine({
 export function TripProgress({ status }: { status: RequestStatus }) {
   const reached = stopReached(status);
   if (reached < 0) return <StatusPill status={status} />;
+  const share = reached / (STOPS.length - 1);
   return (
-    <ol className="flex w-full" aria-label={`Progress: ${STATUS[status].label}`}>
-      {STOPS.map((label, i) => {
-        const done = i <= reached;
-        const here = i === reached;
-        return (
+    <div className="relative">
+      <div aria-hidden className="absolute top-3.5 right-[10%] left-[10%] h-1 rounded-full bg-line">
+        <span
+          className="ride-fill block h-full rounded-full bg-route"
+          style={{ width: `${share * 100}%` }}
+        />
+      </div>
+      <span
+        aria-hidden
+        className={`ride-car absolute top-0 z-[1] flex h-8 w-11 -translate-x-1/2 items-center justify-center rounded-full bg-[#0b5f4b] ${
+          status === 'in_progress' ? 'ride-live' : ''
+        }`}
+        style={{ left: `${10 + share * 80}%` }}
+      >
+        <CarTop size={27} />
+      </span>
+      <ol className="grid grid-cols-5" aria-label={`Progress: ${STATUS[status].label}`}>
+        {STOPS.map((label, i) => (
           <li
             key={label}
-            aria-current={here ? 'step' : undefined}
-            className="relative flex-1 last:flex-none"
+            aria-current={i === reached ? 'step' : undefined}
+            className="relative flex flex-col items-center text-center"
           >
-            <div className="flex h-4 items-center" aria-hidden>
+            <span aria-hidden className="flex h-8 items-center">
               <span
-                className={`z-[1] shrink-0 rounded-full ${
-                  here
-                    ? 'h-4 w-4 border-4 border-route bg-surface'
-                    : done
-                      ? 'mx-0.5 h-3 w-3 bg-route'
-                      : 'mx-0.5 h-3 w-3 border-2 border-line-strong bg-surface'
+                className={`h-3.5 w-3.5 border-[3px] ${i === STOPS.length - 1 ? 'rounded-[3px]' : 'rounded-full'} ${
+                  i <= reached ? 'border-route bg-route' : 'border-line-strong bg-surface'
                 }`}
               />
-              {i < STOPS.length - 1 && (
-                <span className={`h-[3px] flex-1 ${i < reached ? 'bg-route' : 'bg-line'}`} />
-              )}
-            </div>
+            </span>
             <span
-              className={`mt-1.5 block pr-2 text-xs leading-tight ${
-                here ? 'font-bold text-fg' : done ? 'text-fg-2' : 'text-fg-3'
+              className={`mt-1.5 text-[0.6875rem] leading-tight sm:text-xs ${
+                i === reached ? 'font-bold text-fg' : i < reached ? 'text-fg-2' : 'text-fg-3'
               }`}
             >
               {label}
             </span>
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ol>
+    </div>
   );
 }
 

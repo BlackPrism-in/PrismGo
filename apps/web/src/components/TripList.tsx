@@ -26,11 +26,11 @@ export function TripList({
   if (!trips) return <Skeleton />;
   if (trips.length === 0) return <EmptyState action={emptyAction}>{empty}</EmptyState>;
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+    <ul className="arrive divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
       {trips.map((r) => (
         <li
           key={r.id}
-          className="relative flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3.5 hover:bg-sunken sm:px-5"
+          className="relative flex flex-wrap items-center gap-x-5 gap-y-3 px-4 py-4 transition-colors hover:bg-route-soft sm:px-5"
         >
           <div className="w-22 shrink-0">
             <div className="font-bold">{formatTime(r.startAt)}</div>
@@ -38,6 +38,7 @@ export function TripList({
           </div>
           <div className="min-w-0 flex-1 basis-52">
             <Link
+              viewTransition
               to={`/requests/${r.id}`}
               className="block font-semibold after:absolute after:inset-0 after:content-['']"
             >

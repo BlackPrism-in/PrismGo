@@ -1,5 +1,5 @@
 import { formatIndianMobile, normalizeIndianMobile } from '@prismgo/shared';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useAuth } from '../auth/auth-context';
 import { FullPageSpinner, Unreachable } from '../auth/guards';
@@ -96,16 +96,7 @@ export function LoginPage() {
               Test code: <span className="font-bold">{step.devCode}</span>
             </p>
           )}
-          <TextField
-            label="6-digit code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            className="!text-xl font-bold tracking-[0.35em]"
-            autoFocus
-          />
+          <CodeBoxes value={code} onChange={setCode} wrong={!!error} />
           <ErrorBanner error={error} />
           {/* Enabled while the code is incomplete: a disabled submit button stops Enter
               from submitting, e.g. when Enter follows an autofilled code. */}
@@ -140,5 +131,57 @@ export function LoginPage() {
         </a>
       </nav>
     </SignFrame>
+  );
+}
+
+/** One real text field (so autofill and paste work) drawn as six boxes. */
+function CodeBoxes({
+  value,
+  onChange,
+  wrong,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  wrong: boolean;
+}) {
+  const id = useId();
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block font-semibold">
+        6-digit code
+      </label>
+      <div className={`group relative ${wrong ? 'shake' : ''}`}>
+        <div aria-hidden className="grid grid-cols-6 gap-2">
+          {Array.from({ length: 6 }, (_, i) => (
+            <span
+              key={i}
+              className={`flex h-14 items-center justify-center rounded-md border-2 pt-1 text-xl font-extrabold transition-colors duration-200 ${
+                value[i]
+                  ? 'border-route bg-route-soft'
+                  : i === value.length
+                    ? 'border-line-strong group-focus-within:border-action'
+                    : 'border-line'
+              }`}
+            >
+              {value[i] && (
+                <span key={value[i]} className="digit-in">
+                  {value[i]}
+                </span>
+              )}
+            </span>
+          ))}
+        </div>
+        <input
+          id={id}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={value}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+          className="absolute inset-0 w-full opacity-0"
+          autoFocus
+        />
+      </div>
+    </div>
   );
 }

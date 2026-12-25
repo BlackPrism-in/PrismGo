@@ -35,9 +35,26 @@ export function isDark({ theme, map }: Preferences, deviceDark: boolean) {
 /** Puts the choice on <html>, where index.css reads it. */
 function apply() {
   const dark = isDark(current, window.matchMedia?.(NIGHT).matches ?? false);
-  document.documentElement.dataset['theme'] = dark.app ? 'dark' : 'light';
-  document.documentElement.dataset['map'] = dark.map ? 'dark' : 'light';
-  listeners.forEach((l) => l());
+  const root = document.documentElement;
+  const theme = dark.app ? 'dark' : 'light';
+  const paint = () => {
+    root.dataset['theme'] = theme;
+    root.dataset['map'] = dark.map ? 'dark' : 'light';
+    listeners.forEach((l) => l());
+  };
+  const changes = root.dataset['theme'] && root.dataset['theme'] !== theme;
+  if (!changes || !document.startViewTransition) return paint();
+  // The new colours spread out from the control that was touched (index.css).
+  root.classList.add('theme-spread');
+  void document
+    .startViewTransition(paint)
+    .finished.finally(() => root.classList.remove('theme-spread'));
+}
+
+/** Remembers where the last touch was, for the spread. */
+function trackTouch(e: PointerEvent) {
+  document.documentElement.style.setProperty('--spread-x', `${e.clientX}px`);
+  document.documentElement.style.setProperty('--spread-y', `${e.clientY}px`);
 }
 
 export function setPreferences(change: Partial<Preferences>) {
@@ -54,6 +71,7 @@ export function setPreferences(change: Partial<Preferences>) {
 /** Call once at start: applies the choice, then follows the device and other tabs. */
 export function startPreferences() {
   apply();
+  window.addEventListener('pointerdown', trackTouch, { passive: true });
   window.matchMedia?.(NIGHT).addEventListener('change', apply);
   window.addEventListener('storage', () => {
     current = load();

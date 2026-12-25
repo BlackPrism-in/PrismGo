@@ -1,7 +1,7 @@
 import { Marker, Polyline, Popup } from 'react-leaflet';
 import { formatTime, timeAgo } from '../../lib/format';
 import { useTrack } from '../../lib/queries';
-import { BaseMap, FitBounds } from './BaseMap';
+import { BaseMap, FitBounds, GlidingMarker } from './BaseMap';
 import { routeColors, stopIcon, vehicleIcon } from './icons';
 
 /** Pickup, drop, driven path and the live vehicle for one trip. */
@@ -41,7 +41,7 @@ export function TripMap({ tripId }: { tripId: string }) {
           )}
         </p>
       )}
-      <BaseMap className="h-80 rounded-lg">
+      <BaseMap className="h-96 rounded-lg">
         <FitBounds points={fitPoints} fitKey={`${tripId}-${!!vehicle}`} />
         <Polyline
           positions={[pickup, drop]}
@@ -57,7 +57,7 @@ export function TripMap({ tripId }: { tripId: string }) {
           <Popup>Drop</Popup>
         </Marker>
         {vehicle && live && (
-          <Marker
+          <GlidingMarker
             position={vehicle}
             icon={vehicleIcon(
               track.status === 'in_progress' ? 'on_trip' : 'idle',
@@ -69,7 +69,7 @@ export function TripMap({ tripId }: { tripId: string }) {
               {track.vehicleRegNo}, {track.position?.speedKmh ?? 0} km/h at{' '}
               {formatTime(track.position!.recordedAt)}
             </Popup>
-          </Marker>
+          </GlidingMarker>
         )}
       </BaseMap>
       <p className="text-xs text-fg-3">

@@ -29,7 +29,7 @@ export function vehicleIcon(
     iconSize: [28, 28],
     iconAnchor: [14, 14],
     popupAnchor: [0, -14],
-    html: `<div style="position:relative;width:28px;height:28px;border-radius:50%;background:${fill};border:2px solid ${INK};display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.3)">${arrow}${tag}</div>`,
+    html: `<div class="${state === 'on_trip' ? 'vehicle-live' : ''}" style="position:relative;width:28px;height:28px;border-radius:50%;background:${fill};border:2px solid ${INK};display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.3)">${arrow}${tag}</div>`,
   });
 }
 

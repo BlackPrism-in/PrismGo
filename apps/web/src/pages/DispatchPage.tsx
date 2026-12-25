@@ -163,7 +163,7 @@ function AssignQueue({
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_27rem]">
           <div>
-            <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+            <ul className="arrive divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
               {upcoming.map((r) => {
                 const active = wide && current?.id === r.id;
                 return (
@@ -172,9 +172,9 @@ function AssignQueue({
                       type="button"
                       aria-current={active || undefined}
                       onClick={() => onSelect(r.id)}
-                      className={`flex w-full items-center gap-5 px-4 py-4 text-left sm:px-5 ${
+                      className={`flex w-full items-center gap-5 px-4 py-4 text-left transition-[background-color,box-shadow] duration-200 sm:px-5 ${
                         active
-                          ? 'bg-route-soft shadow-[inset_4px_0_0_var(--c-route)]'
+                          ? 'bg-route-soft shadow-[inset_4px_0_0_var(--c-action)]'
                           : 'hover:bg-sunken'
                       }`}
                     >
