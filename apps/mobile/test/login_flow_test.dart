@@ -127,6 +127,42 @@ void main() {
     expect(find.text('Waiting for your approval'), findsOneWidget);
   });
 
+  testWidgets('a request sent while the app was away shows on return', (
+    tester,
+  ) async {
+    final pending = <RequestDto>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: offline(
+          session: FakeSession(me(roles: const [Role.hod], name: 'Hema')),
+          pending: pending,
+        ),
+        child: const PrismGoApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining("You're all caught up"), findsOneWidget);
+
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    pending.add(request(actions: const ['approve', 'reject']));
+    for (final s in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pumpAndSettle();
+    expect(find.textContaining("You're all caught up"), findsNothing);
+    expect(find.text('Client visit'), findsOneWidget);
+  });
+
   testWidgets('transport managers can dispatch from the phone', (tester) async {
     await pumpApp(
       tester,

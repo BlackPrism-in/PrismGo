@@ -87,7 +87,8 @@ export class FcmPushSender implements PushSender {
             token,
             notification: { title: message.title, body: message.body },
             data: message.data,
-            android: { priority: 'high' },
+            // Older app versions don't have this channel and use Android's default one.
+            android: { priority: 'high', notification: { channel_id: 'trip_updates' } },
           },
         }),
         signal: AbortSignal.timeout(10_000),

@@ -8,6 +8,7 @@ import '../features/requests/requests_providers.dart';
 import '../features/tracking/trip_track.dart';
 import 'api.dart';
 import 'config.dart';
+import 'refresh.dart';
 
 /// Live updates while signed in. Server events invalidate the matching providers,
 /// so open screens refresh themselves. Keep it alive by watching it in the shell.
@@ -31,6 +32,12 @@ final realtimeProvider = Provider.autoDispose<void>((ref) {
     socket.connect();
   }
 
+  // Anything sent while the connection was down is lost, so catch up after a gap.
+  var connectedBefore = false;
+  socket.onConnect((_) {
+    if (connectedBefore) refreshAll(ref);
+    connectedBefore = true;
+  });
   socket.on('request.updated', (data) {
     final id = data is Map ? data['id'] as String? : null;
     refreshRequests(ref, id);

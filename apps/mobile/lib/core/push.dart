@@ -7,13 +7,15 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
 import '../features/auth/session_controller.dart';
-import '../features/notifications/notifications_providers.dart';
 import 'api.dart';
+import 'push_registration.dart';
+import 'refresh.dart';
 
 /// Firebase starts at launch when the app was built with google-services.json.
 /// Without it (or on iOS until APNs is set up) push is simply off.
@@ -38,50 +40,56 @@ final pushProvider = Provider.autoDispose.family<void, GoRouter>((ref, router) {
   if (me == null) return;
 
   final messaging = FirebaseMessaging.instance;
-  final subs = <StreamSubscription<Object?>>[];
+  final registration = PushRegistration(
+    getToken: messaging.getToken,
+    save: (token) => ref
+        .read(apiProvider)
+        .getNotificationsApi()
+        .devicesControllerRegister(
+          registerDeviceDto: RegisterDeviceDto(
+            token: token,
+            platform: defaultTargetPlatform == TargetPlatform.iOS
+                ? RegisterDeviceDtoPlatformEnum.ios
+                : RegisterDeviceDtoPlatformEnum.android,
+          ),
+        ),
+  );
 
-  Future<void> register(String token) async {
-    try {
-      await ref
-          .read(apiProvider)
-          .getNotificationsApi()
-          .devicesControllerRegister(
-            registerDeviceDto: RegisterDeviceDto(
-              token: token,
-              platform: defaultTargetPlatform == TargetPlatform.iOS
-                  ? RegisterDeviceDtoPlatformEnum.ios
-                  : RegisterDeviceDtoPlatformEnum.android,
-            ),
-          );
-    } catch (e) {
-      debugPrint('Push token not registered: $e');
-    }
-  }
-
+  var disposed = false;
   void open(RemoteMessage m) {
+    if (disposed) return;
+    refreshAll(ref);
     final id = m.data['requestId'];
     if (id is String && id.isNotEmpty) router.push('/requests/$id');
   }
 
+  // Listen first: these must work even while registration is failing.
+  final subs = <StreamSubscription<Object?>>[
+    messaging.onTokenRefresh.listen(registration.tokenChanged),
+    // In the foreground the system shows nothing; refresh the screens instead.
+    FirebaseMessaging.onMessage.listen((_) => refreshAll(ref)),
+    FirebaseMessaging.onMessageOpenedApp.listen(open),
+  ];
+  // Coming back to the app is a good moment to try again.
+  final lifecycle = AppLifecycleListener(onShow: registration.attempt);
+
   Future<void> start() async {
-    // Android 13+ asks the user; earlier versions allow by default.
-    await messaging.requestPermission();
-    final token = await messaging.getToken();
-    if (token != null) await register(token);
-    subs.add(messaging.onTokenRefresh.listen(register));
-    // In the foreground the system shows nothing; refresh the bell instead.
-    subs.add(
-      FirebaseMessaging.onMessage.listen(
-        (_) => ref.invalidate(notificationsProvider),
-      ),
-    );
-    subs.add(FirebaseMessaging.onMessageOpenedApp.listen(open));
-    final initial = await messaging.getInitialMessage();
-    if (initial != null) open(initial);
+    try {
+      final initial = await messaging.getInitialMessage();
+      if (initial != null) open(initial);
+      // Android 13+ asks the user; earlier versions allow by default.
+      await messaging.requestPermission();
+    } catch (e) {
+      debugPrint('Push permission not settled: $e');
+    }
+    await registration.attempt();
   }
 
   unawaited(start());
   ref.onDispose(() {
+    disposed = true;
+    registration.dispose();
+    lifecycle.dispose();
     for (final s in subs) {
       s.cancel();
     }

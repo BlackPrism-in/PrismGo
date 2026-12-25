@@ -54,6 +54,8 @@ describe('FCM push sender', () => {
       token: 'device-token-abc',
       notification: { title: message.title, body: message.body },
       data: { requestId: 'r1' },
+      // The app's channel with sound and a banner; must match PrismGoApplication.kt.
+      android: { priority: 'high', notification: { channel_id: 'trip_updates' } },
     });
   });
 

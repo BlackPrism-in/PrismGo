@@ -40,6 +40,9 @@ export type RequestRow = Prisma.TripRequestGetPayload<{ include: typeof requestI
 /** HODs could once request for themselves; this note marks those trips in the history. */
 const AUTO_APPROVE_NOTE = 'Auto-approved: requester is an HOD';
 
+/** Statuses that are lists of work waiting for someone. */
+const QUEUES = new Set<RequestStatus>(['pending_approval', 'approved', 'assigned', 'in_progress']);
+
 /** Any HOD approves any request (requesters have no department). */
 export const isHod = (u: AuthUser) => u.roles.includes('hod');
 
@@ -91,10 +94,13 @@ export class RequestsService {
       where.status = query.status ?? { not: 'draft' };
     }
 
+    // Work still to do reads soonest first; everything else newest first, so the limit
+    // drops the oldest trips and not the latest.
+    const queue = scope !== 'mine' && query.status && QUEUES.has(query.status);
     const rows = await this.prisma.tripRequest.findMany({
       where,
       include: requestInclude,
-      orderBy: [{ startAt: scope === 'mine' ? 'desc' : 'asc' }],
+      orderBy: [{ startAt: queue ? 'asc' : 'desc' }],
       take: 200,
     });
     return rows.map((r) => this.toDto(r, actor));

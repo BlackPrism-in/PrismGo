@@ -246,6 +246,21 @@ describe('request → approve → assign', () => {
       .expect(200);
   });
 
+  it('lists what is waiting soonest first, and what is decided newest first', async () => {
+    const early = (await create('requester', { startAt: future(5, 9) }).expect(201)).body.id;
+    const late = (await create('requester', { startAt: future(6, 9) }).expect(201)).body.id;
+    const order = async (query: string) => {
+      const res = await http().get(`/api/v1/requests?${query}`).set(as('hodOps')).expect(200);
+      return res.body
+        .map((r: { id: string }) => r.id)
+        .filter((i: string) => i === early || i === late);
+    };
+    expect(await order('scope=approvals&status=pending_approval')).toEqual([early, late]);
+    expect(await order('scope=approvals')).toEqual([late, early]);
+    for (const id of [early, late])
+      await http().post(`/api/v1/requests/${id}/cancel`).set(as('requester')).send({}).expect(200);
+  });
+
   it('requires a comment to reject, and rejected requests cannot be assigned', async () => {
     const r = await create('requester', { startAt: future(8, 9) }).expect(201);
     await http()

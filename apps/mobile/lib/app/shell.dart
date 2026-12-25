@@ -5,6 +5,7 @@ import 'package:prismgo_api/prismgo_api.dart';
 
 import '../core/push.dart';
 import '../core/realtime.dart';
+import '../core/refresh.dart';
 import '../features/auth/session_controller.dart';
 import '../features/notifications/notifications_providers.dart';
 import '../features/requests/requests_providers.dart';
@@ -34,6 +35,7 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(realtimeProvider);
+    ref.watch(refreshOnReturnProvider);
     ref.watch(pushProvider(GoRouter.of(context)));
     final me = ref.watch(sessionControllerProvider).value;
     final approves = isHod(me);
