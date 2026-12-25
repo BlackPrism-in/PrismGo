@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prismgo_api/prismgo_api.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
 import '../../core/api.dart';
@@ -217,7 +218,39 @@ class _PlaceFieldState extends ConsumerState<PlaceField> {
                 ),
             ],
           ),
+          if (_suggestions.isNotEmpty) const _SearchCredit(),
         ],
+      ],
+    );
+  }
+}
+
+/// Required by Geoapify's free plan, which the API searches with.
+class _SearchCredit extends StatelessWidget {
+  const _SearchCredit();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget link(String text, String url) => InkWell(
+      onTap: () => launchUrl(Uri.parse(url)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          text,
+          style: context.text.bodySmall?.copyWith(
+            decoration: TextDecoration.underline,
+          ),
+        ),
+      ),
+    );
+    return Wrap(
+      spacing: 12,
+      children: [
+        link('Powered by Geoapify', 'https://www.geoapify.com/'),
+        link(
+          '© OpenStreetMap contributors',
+          'https://www.openstreetmap.org/copyright',
+        ),
       ],
     );
   }

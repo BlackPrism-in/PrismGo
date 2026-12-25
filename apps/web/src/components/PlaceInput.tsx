@@ -156,6 +156,30 @@ export function PlaceInput({
               );
             })}
           </ul>
+          {suggestions.length > 0 && (
+            // Required by Geoapify's free plan.
+            <p className="mt-1.5 text-xs text-fg-3">
+              Powered by{' '}
+              <a
+                href="https://www.geoapify.com/"
+                target="_blank"
+                rel="noopener"
+                className="underline"
+              >
+                Geoapify
+              </a>
+              , ©{' '}
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                target="_blank"
+                rel="noopener"
+                className="underline"
+              >
+                OpenStreetMap
+              </a>{' '}
+              contributors
+            </p>
+          )}
         </div>
       )}
     </div>

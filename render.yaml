@@ -56,6 +56,9 @@ services:
       # the Render dashboard, never here.
       - key: WHATSAPP_PHONE_NUMBER_ID
         value: '1267308809792402'
+      # Address search (geoapify.com, free plan). The key is set in the dashboard, never here.
+      - key: GEOAPIFY_API_KEY
+        sync: false
       # GPS vendor (Trakzee pull API)
       - key: GPS_PULL_PROVIDER
         value: trakzee
