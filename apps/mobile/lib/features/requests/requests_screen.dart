@@ -1,19 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:prismgo_api/prismgo_api.dart';
 
+import '../../app/theme.dart';
 import '../../core/api.dart';
+import '../../shared/trip.dart';
 import '../../shared/widgets.dart';
 import 'requests_providers.dart';
-
-const _active = {
-  RequestStatus.draft,
-  RequestStatus.pendingApproval,
-  RequestStatus.approved,
-  RequestStatus.assigned,
-  RequestStatus.inProgress,
-};
 
 class RequestsScreen extends ConsumerWidget {
   const RequestsScreen({super.key});
@@ -22,13 +15,17 @@ class RequestsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(requestsProvider(myRequestsQuery));
     return Scaffold(
-      appBar: AppBar(title: const Text('My requests')),
+      appBar: AppBar(title: const Text('My trips')),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: Tokens.action,
+        foregroundColor: Tokens.onAction,
+        shape: const RoundedRectangleBorder(borderRadius: radiusControl),
         onPressed: () => context.push('/requests/new'),
         icon: const Icon(Icons.add),
-        label: const Text('New request'),
+        label: const Text('Request a vehicle'),
       ),
       body: async.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => EmptyState(
           icon: Icons.cloud_off_outlined,
@@ -39,35 +36,65 @@ class RequestsScreen extends ConsumerWidget {
           ),
         ),
         data: (list) {
-          if (list.isEmpty) {
-            return const EmptyState(
-              icon: Icons.directions_car_outlined,
-              message: 'No requests yet.\nTap "New request" to book a vehicle.',
-            );
-          }
-          // Upcoming soonest first; past newest first (the API order).
-          final active = list.where((r) => _active.contains(r.status)).toList()
-            ..sort((a, b) => a.startAt.compareTo(b.startAt));
-          final past = list.where((r) => !_active.contains(r.status)).toList();
+          final trips = sortTrips(list);
           return RefreshIndicator(
             onRefresh: () =>
                 ref.refresh(requestsProvider(myRequestsQuery).future),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 104),
               children: [
-                if (active.isNotEmpty)
-                  const _Heading('Upcoming and in progress'),
-                for (final r in active)
-                  RequestTile(
-                    request: r,
-                    onTap: () => context.push('/requests/${r.id}'),
+                const SectionTitle('Coming up'),
+                if (trips.upcoming.isEmpty)
+                  const EmptyNote(
+                    'Nothing booked. Request a vehicle and it shows here.',
+                  )
+                else
+                  TripBoard(
+                    children: [
+                      for (final r in trips.upcoming)
+                        TripRow(
+                          request: r,
+                          onTap: () => context.push('/requests/${r.id}'),
+                        ),
+                    ],
                   ),
-                if (past.isNotEmpty) const _Heading('Past'),
-                for (final r in past)
-                  RequestTile(
-                    request: r,
-                    onTap: () => context.push('/requests/${r.id}'),
+                if (trips.lapsed.isNotEmpty) ...[
+                  const SectionTitle(
+                    "Didn't run",
+                    note:
+                        'The pickup time passed before these started. '
+                        'Open one to cancel it.',
                   ),
+                  TripBoard(
+                    children: [
+                      for (final r in trips.lapsed)
+                        TripRow(
+                          request: r,
+                          showStatus: false,
+                          onTap: () => context.push('/requests/${r.id}'),
+                        ),
+                    ],
+                  ),
+                ],
+                if (trips.past.isNotEmpty) ...[
+                  const SectionTitle('Past'),
+                  TripBoard(
+                    children: [
+                      for (final r in trips.past)
+                        TripRow(
+                          request: r,
+                          onTap: () => context.push('/requests/${r.id}'),
+                          trailing: IconButton(
+                            tooltip: 'Request again',
+                            color: context.tokens.route,
+                            icon: const Icon(Icons.replay),
+                            onPressed: () =>
+                                context.push('/requests/new?again=${r.id}'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           );
@@ -75,16 +102,4 @@ class RequestsScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
-    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
-  );
 }

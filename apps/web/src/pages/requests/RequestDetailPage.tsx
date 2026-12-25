@@ -1,142 +1,188 @@
 import { formatIndianMobile } from '@prismgo/shared';
+import { Phone } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
-import { AssignDialog } from '../../components/AssignDialog';
+import { useParams } from 'react-router';
+import { useMe } from '../../auth/auth-context';
+import { AssignPanel } from '../../components/AssignPanel';
 import { DecisionDialog, type Decision } from '../../components/DecisionDialog';
-import { RequestStatusBadge } from '../../components/RequestStatusBadge';
+import { nextStep } from '../../components/NextStep';
+import { Plate } from '../../components/Plate';
+import { RouteLine, TripProgress } from '../../components/Route';
 import { TripMap } from '../../components/map/TripMap';
 import { Timeline } from '../../components/Timeline';
-import { Button, ErrorBanner } from '../../components/ui';
-import { formatDateTime, formatTime } from '../../lib/format';
+import {
+  Button,
+  ButtonLink,
+  ErrorBanner,
+  Modal,
+  SectionTitle,
+  Skeleton,
+} from '../../components/ui';
+import { toast } from '../../lib/toast';
+import { formatDateTime, formatDay, formatTime } from '../../lib/format';
 import { useRequest, useRequestAction } from '../../lib/queries';
+import { people } from '../../lib/trip';
+
+const panel = 'rounded-lg border border-line bg-surface p-5 sm:p-6';
 
 export function RequestDetailPage() {
   const { id = '' } = useParams();
+  const me = useMe();
   const { data: r, error, isLoading } = useRequest(id);
-  const submit = useRequestAction();
+  const action = useRequestAction();
   const [decision, setDecision] = useState<Decision | null>(null);
   const [assigning, setAssigning] = useState(false);
 
-  if (isLoading) return <p className="text-sm text-sand-500">Loading…</p>;
+  if (isLoading) return <Skeleton rows={2} className="h-56" />;
   if (!r) return <ErrorBanner error={error ?? new Error('Request not found')} />;
   const can = (a: string) => r.actions.includes(a);
+  const run = (path: string, done: string) =>
+    action.mutate(
+      { path, body: path.endsWith('/approve') ? {} : undefined },
+      { onSuccess: () => toast(done) },
+    );
+  const over = ['completed', 'rejected', 'cancelled'].includes(r.status);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold">{r.code}</h1>
-            <RequestStatusBadge status={r.status} />
-          </div>
-          <p className="mt-1 text-sm text-sand-600">{r.requester.name}</p>
+          <h1 className="text-xl font-bold sm:text-2xl">
+            {formatDay(r.startAt)}, {formatTime(r.startAt)}
+          </h1>
+          <p className="mt-1 text-fg-2">
+            {r.requester.name}, request {r.code}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {can('approve') && <Button onClick={() => setDecision('approve')}>Approve</Button>}
+          {can('approve') && (
+            <Button
+              disabled={action.isPending}
+              onClick={() =>
+                run(`/requests/${r.id}/approve`, `Approved ${r.requester.name}'s trip`)
+              }
+            >
+              Approve
+            </Button>
+          )}
+          {can('approve') && (
+            <Button variant="quiet" onClick={() => setDecision('approve')}>
+              Approve with a note
+            </Button>
+          )}
           {can('reject') && (
             <Button variant="secondary" onClick={() => setDecision('reject')}>
               Decline
             </Button>
           )}
-          {can('assign') && <Button onClick={() => setAssigning(true)}>Assign vehicle</Button>}
+          {can('assign') && <Button onClick={() => setAssigning(true)}>Assign a vehicle</Button>}
+          {can('submit') && (
+            <Button
+              disabled={action.isPending}
+              onClick={() => run(`/requests/${r.id}/submit`, 'Submitted for approval')}
+            >
+              Submit for approval
+            </Button>
+          )}
+          {can('end') && (
+            <Button
+              disabled={action.isPending}
+              onClick={() => run(`/trips/${r.trip!.id}/end`, 'Trip ended')}
+            >
+              End trip
+            </Button>
+          )}
+          {can('start') && (
+            <Button
+              variant="secondary"
+              disabled={action.isPending}
+              onClick={() => run(`/trips/${r.trip!.id}/start`, 'Trip started')}
+            >
+              Start trip now
+            </Button>
+          )}
           {can('reassign') && (
             <Button variant="secondary" onClick={() => setAssigning(true)}>
               Change vehicle or driver
             </Button>
           )}
-          {can('submit') && (
-            <Button
-              disabled={submit.isPending}
-              onClick={() => submit.mutate({ path: `/requests/${r.id}/submit` })}
-            >
-              Submit for approval
-            </Button>
-          )}
           {can('edit') && (
-            <Link
-              to={`/requests/${r.id}/edit`}
-              className="rounded-lg border border-sand-300 bg-white px-4 py-2 text-sm font-medium text-sand-700 hover:bg-sand-50"
-            >
+            <ButtonLink variant="secondary" to={`/requests/${r.id}/edit`}>
               Edit
-            </Link>
+            </ButtonLink>
           )}
-          {can('start') && (
-            <Button
-              variant="secondary"
-              disabled={submit.isPending}
-              onClick={() => submit.mutate({ path: `/trips/${r.trip!.id}/start` })}
-            >
-              Start trip now
-            </Button>
-          )}
-          {can('end') && (
-            <Button
-              disabled={submit.isPending}
-              onClick={() => submit.mutate({ path: `/trips/${r.trip!.id}/end` })}
-            >
-              End trip
-            </Button>
+          {over && r.requester.id === me.id && (
+            <ButtonLink variant="secondary" to={`/requests/new?again=${r.id}`}>
+              Request again
+            </ButtonLink>
           )}
           {can('cancel') && (
-            <Button variant="ghost" onClick={() => setDecision('cancel')}>
+            <Button variant="danger" onClick={() => setDecision('cancel')}>
               Cancel trip
             </Button>
           )}
         </div>
-      </div>
-      <ErrorBanner error={submit.error} />
+      </header>
+      <ErrorBanner error={action.error} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <section className="rounded-xl border border-sand-200 bg-white p-5">
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <Detail label="Pickup" value={r.pickup.address} />
-              <Detail label="Drop" value={r.drop.address} />
-              <Detail label="Pickup time" value={formatDateTime(r.startAt)} />
-              <Detail label="Return" value={r.returnAt ? formatDateTime(r.returnAt) : 'One way'} />
-              <Detail label="People" value={String(r.passengers)} />
-              <Detail label="Purpose" value={r.purpose} />
-              {r.notes && <Detail label="Notes" value={r.notes} />}
-              {r.cancelReason && <Detail label="Cancellation reason" value={r.cancelReason} />}
-            </dl>
-          </section>
+      <section className={panel} aria-label="Progress">
+        <TripProgress status={r.status} />
+        <p className="mt-4 text-fg-2">{nextStep(r, me.id === r.requester.id)}</p>
+      </section>
 
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="space-y-6">
           {r.trip && (
-            <section className="rounded-xl border border-sand-200 bg-white p-5">
-              <h2 className="mb-3 font-semibold">Vehicle and driver</h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-lg bg-mint-100 p-4">
-                  <div className="font-mono text-lg font-semibold">{r.trip.vehicle.regNo}</div>
-                  <div className="text-sm text-sand-700">
-                    {r.trip.vehicle.type} · {r.trip.vehicle.seats} seats
-                  </div>
-                </div>
-                <div className="rounded-lg bg-sand-50 p-4">
-                  <div className="font-semibold">{r.trip.driver.name}</div>
-                  <a
-                    href={`tel:${r.trip.driver.phone}`}
-                    className="text-sm text-coral-700 hover:underline"
-                  >
-                    {formatIndianMobile(r.trip.driver.phone)}
-                  </a>
+            <section
+              aria-label="Vehicle and driver"
+              className={`${panel} flex flex-wrap items-center gap-x-6 gap-y-4`}
+            >
+              <div>
+                <Plate regNo={r.trip.vehicle.regNo} size="lg" />
+                <div className="mt-1.5 text-xs text-fg-3">
+                  {r.trip.vehicle.type}, {r.trip.vehicle.seats} seats
                 </div>
               </div>
-              <p className="mt-3 text-xs text-sand-500">
-                Booked {formatDateTime(r.trip.scheduledStart)} – {formatTime(r.trip.scheduledEnd)}
-              </p>
+              <div>
+                <div className="text-base font-bold">{r.trip.driver.name}</div>
+                <div className="text-xs text-fg-3">{formatIndianMobile(r.trip.driver.phone)}</div>
+              </div>
+              <a
+                href={`tel:${r.trip.driver.phone}`}
+                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-line-strong px-4 pt-0.5 font-semibold hover:bg-sunken sm:ml-auto"
+              >
+                <Phone aria-hidden size={16} />
+                Call driver
+              </a>
             </section>
           )}
 
           {r.trip && (
-            <section className="rounded-xl border border-sand-200 bg-white p-5">
-              <h2 className="mb-3 font-semibold">Map</h2>
+            <section className={panel} aria-label="Map">
               <TripMap tripId={r.trip.id} />
             </section>
           )}
+
+          <section className={panel} aria-label="Trip">
+            <RouteLine pickup={r.pickup} drop={r.drop} size="lg" />
+            <dl className="mt-6 grid gap-x-6 gap-y-4 border-t border-line pt-5 sm:grid-cols-2">
+              <Detail label="Pickup" value={formatDateTime(r.startAt)} />
+              <Detail label="Return" value={r.returnAt ? formatDateTime(r.returnAt) : 'One way'} />
+              <Detail label="Passengers" value={people(r.passengers)} />
+              <Detail label="Purpose" value={r.purpose} />
+              {r.trip && (
+                <Detail
+                  label="Vehicle booked"
+                  value={`${formatDateTime(r.trip.scheduledStart)} to ${formatTime(r.trip.scheduledEnd)}`}
+                />
+              )}
+              {r.notes && <Detail label="Notes for transport" value={r.notes} />}
+            </dl>
+          </section>
         </div>
 
-        <section className="rounded-xl border border-sand-200 bg-white p-5">
-          <h2 className="mb-4 font-semibold">History</h2>
+        <section className={panel}>
+          <SectionTitle>History</SectionTitle>
           <Timeline entries={r.timeline} />
         </section>
       </div>
@@ -146,7 +192,19 @@ export function RequestDetailPage() {
         decision={decision ?? 'approve'}
         onClose={() => setDecision(null)}
       />
-      <AssignDialog request={assigning ? r : null} onClose={() => setAssigning(false)} />
+      <Modal
+        open={assigning}
+        kind="sheet"
+        title={r.trip ? 'Change vehicle or driver' : 'Assign a vehicle'}
+        onClose={() => setAssigning(false)}
+      >
+        <AssignPanel
+          key={r.id}
+          request={r}
+          onDone={() => setAssigning(false)}
+          onCancel={() => setAssigning(false)}
+        />
+      </Modal>
     </div>
   );
 }
@@ -154,8 +212,8 @@ export function RequestDetailPage() {
 function Detail({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs font-medium tracking-wide text-sand-500 uppercase">{label}</dt>
-      <dd className="mt-1 text-sm">{value}</dd>
+      <dt className="text-xs text-fg-3">{label}</dt>
+      <dd className="mt-0.5 font-semibold">{value}</dd>
     </div>
   );
 }

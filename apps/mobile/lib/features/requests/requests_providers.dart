@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
 import '../../core/api.dart';
+import '../tracking/trip_track.dart';
 
 /// Which list to load: the signed-in user's own requests, or (HODs) the requests
 /// waiting for approval, optionally filtered by status.
@@ -35,6 +36,33 @@ const pendingApprovalsQuery = (
 );
 const myRequestsQuery = (scope: RequestScope.mine, status: null);
 const approvalsListQuery = (scope: RequestScope.approvals, status: null);
+
+// The transport desk's lists.
+const toAssignQuery = (scope: RequestScope.all, status: RequestStatus.approved);
+const bookedQuery = (scope: RequestScope.all, status: RequestStatus.assigned);
+const onRoadQuery = (scope: RequestScope.all, status: RequestStatus.inProgress);
+
+/// Whether this person assigns vehicles.
+bool isTransport(MeDto? me) =>
+    me != null &&
+    (me.roles.contains(Role.transportManager) ||
+        me.roles.contains(Role.superAdmin));
+
+/// Which vehicles and drivers are free for a time window.
+typedef AvailabilityQuery = ({DateTime from, DateTime to, num passengers});
+
+final availabilityProvider = FutureProvider.autoDispose
+    .family<AvailabilityDto, AvailabilityQuery>((ref, q) async {
+      final res = await ref
+          .watch(apiProvider)
+          .getAssignmentsApi()
+          .assignmentsControllerAvailability(
+            from: q.from.toUtc(),
+            to: q.to.toUtc(),
+            passengers: q.passengers,
+          );
+      return res.data!;
+    });
 
 /// Request actions. Each returns the updated request and refreshes the lists.
 class RequestActions {
@@ -74,9 +102,49 @@ class RequestActions {
     ),
   );
 
+  Future<RequestDto> assign(String id, String vehicleId, String driverId) =>
+      _run(
+        () => _ref
+            .read(apiProvider)
+            .getAssignmentsApi()
+            .assignmentsControllerAssign(
+              id: id,
+              assignDto: AssignDto(vehicleId: vehicleId, driverId: driverId),
+            ),
+      );
+
+  /// Only what changed is sent.
+  Future<RequestDto> reassign(
+    String tripId, {
+    String? vehicleId,
+    String? driverId,
+  }) => _run(
+    () => _ref
+        .read(apiProvider)
+        .getAssignmentsApi()
+        .assignmentsControllerReassign(
+          id: tripId,
+          reassignDto: ReassignDto(vehicleId: vehicleId, driverId: driverId),
+        ),
+  );
+
+  Future<RequestDto> start(String tripId) => _run(
+    () => _ref.read(apiProvider).getLiveApi().liveControllerStart(id: tripId),
+  );
+
+  Future<RequestDto> end(String tripId) => _run(
+    () => _ref.read(apiProvider).getLiveApi().liveControllerEnd(id: tripId),
+  );
+
   Future<RequestDto> _run(Future<Response<RequestDto>> Function() call) async {
     final updated = (await call()).data!;
     refreshRequests(_ref, updated.id);
+    // Don't wait for the socket: starting or ending a trip changes what its map says.
+    final tripId = updated.trip?.id;
+    if (tripId != null) {
+      _ref.invalidate(liveFixProvider(tripId));
+      _ref.invalidate(tripTrackProvider(tripId));
+    }
     return updated;
   }
 }
@@ -84,6 +152,7 @@ class RequestActions {
 /// Invalidates every request list, and one request's detail when given.
 void refreshRequests(Ref ref, [String? id]) {
   ref.invalidate(requestsProvider);
+  ref.invalidate(availabilityProvider);
   if (id != null) ref.invalidate(requestProvider(id));
 }
 

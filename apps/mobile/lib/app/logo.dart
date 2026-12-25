@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// Wordmark: "Prism" in ink, "Go" in coral (matches the web app).
+/// Wordmark: "Prism" in the sign's cream, "Go" in coral (matches the web app).
 class Logo extends StatelessWidget {
   const Logo({super.key, this.fontSize = 32});
 
@@ -10,24 +10,24 @@ class Logo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w600,
-      color: Brand.ink,
-      letterSpacing: -0.5,
-    );
     return Text.rich(
       TextSpan(
         text: 'Prism',
-        style: style,
+        style: TextStyle(
+          fontFamily: 'Overpass',
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          color: Tokens.onSign,
+          letterSpacing: -0.5,
+          height: 1.2,
+        ),
         children: const [
           TextSpan(
             text: 'Go',
-            style: TextStyle(color: Brand.coral),
+            style: TextStyle(color: Tokens.action),
           ),
         ],
       ),
-      textAlign: TextAlign.center,
       semanticsLabel: 'PrismGo',
     );
   }

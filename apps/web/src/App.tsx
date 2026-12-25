@@ -1,78 +1,235 @@
 import { formatIndianMobile } from '@prismgo/shared';
-import { NavLink, Outlet } from 'react-router';
+import {
+  Car,
+  CheckCheck,
+  House,
+  IdCard,
+  LogOut,
+  Map as MapIcon,
+  Menu,
+  Plus,
+  Route,
+  Send,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { hasRole, MASTER_DATA_ROLES, ROLE_LABELS, useAuth, useMe } from './auth/auth-context';
 import { ApiStatus } from './components/ApiStatus';
 import { Logo } from './components/Logo';
 import { NotificationBell } from './components/NotificationBell';
+import { Button, ButtonLink, Modal } from './components/ui';
+import { Toaster } from './components/ui/Toaster';
+import { useRequests } from './lib/queries';
 import { useRealtime } from './lib/realtime';
-import { Button } from './components/ui';
+import { hasLapsed } from './lib/trip';
 
-const NAV = [
-  { to: '/', label: 'Dashboard', roles: null },
-  { to: '/requests', label: 'My requests', roles: ['requester', 'hod'] },
-  { to: '/approvals', label: 'Approvals', roles: ['hod'] },
-  { to: '/dispatch', label: 'Dispatch', roles: MASTER_DATA_ROLES },
-  { to: '/live', label: 'Live map', roles: MASTER_DATA_ROLES },
-  { to: '/admin/users', label: 'Users', roles: MASTER_DATA_ROLES },
-  { to: '/admin/vehicles', label: 'Vehicles', roles: MASTER_DATA_ROLES },
-  { to: '/admin/drivers', label: 'Drivers', roles: MASTER_DATA_ROLES },
-] as const;
+interface Item {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  roles: readonly ('requester' | 'hod' | 'transport_manager' | 'super_admin')[] | null;
+  count?: 'approvals' | 'dispatch';
+}
+
+const WORK: Item[] = [
+  { to: '/', label: 'Today', icon: House, roles: null },
+  { to: '/requests', label: 'My trips', icon: Route, roles: ['requester', 'hod'] },
+  { to: '/approvals', label: 'Approvals', icon: CheckCheck, roles: ['hod'], count: 'approvals' },
+  { to: '/dispatch', label: 'Dispatch', icon: Send, roles: MASTER_DATA_ROLES, count: 'dispatch' },
+  { to: '/live', label: 'Live map', icon: MapIcon, roles: MASTER_DATA_ROLES },
+];
+const SETUP: Item[] = [
+  { to: '/admin/vehicles', label: 'Vehicles', icon: Car, roles: MASTER_DATA_ROLES },
+  { to: '/admin/drivers', label: 'Drivers', icon: IdCard, roles: MASTER_DATA_ROLES },
+  { to: '/admin/users', label: 'People', icon: Users, roles: MASTER_DATA_ROLES },
+];
 
 export function AppLayout() {
   const me = useMe();
-  const { logout } = useAuth();
-  const items = NAV.filter((item) => !item.roles || hasRole(me, ...item.roles));
+  const { pathname } = useLocation();
+  const [more, setMore] = useState(false);
   useRealtime(true);
 
+  const isHod = hasRole(me, 'hod');
+  const isManager = hasRole(me, ...MASTER_DATA_ROLES);
+  const canRequest = hasRole(me, 'requester', 'hod');
+  const allowed = (item: Item) => !item.roles || hasRole(me, ...item.roles);
+  const work = WORK.filter(allowed);
+  const setup = SETUP.filter(allowed);
+
+  const pending = useRequests('scope=approvals&status=pending_approval', isHod);
+  const toAssign = useRequests('scope=all&status=approved', isManager);
+  const counts = {
+    approvals: pending.data?.filter((r) => !hasLapsed(r)).length ?? 0,
+    dispatch: toAssign.data?.filter((r) => !hasLapsed(r)).length ?? 0,
+  };
+
+  // Phones: four places at most, the rest behind "More".
+  const tabs = work.length > 4 ? work.slice(0, 4) : work;
+  const overflow = [...work.slice(tabs.length), ...setup];
+
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex flex-col bg-ink text-cream md:w-60">
-        <div className="flex h-14 items-center justify-between px-4 text-lg">
+    <div className="flex min-h-dvh flex-col md:flex-row">
+      <a
+        href="#main"
+        className="sr-only z-40 rounded-md bg-surface px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
+
+      <aside className="sticky top-0 z-20 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto bg-sign text-on-sign md:flex">
+        <div className="flex h-16 items-center justify-between pr-3 pl-5 text-lg">
           <Logo />
           <NotificationBell />
         </div>
-        <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:pb-0">
-          {items.map((item) => (
+        {canRequest && (
+          <div className="px-3 pt-1 pb-4">
+            <ButtonLink to="/requests/new" className="w-full">
+              <Plus aria-hidden size={18} />
+              Request a vehicle
+            </ButtonLink>
+          </div>
+        )}
+        <nav aria-label="Main" className="space-y-0.5 px-3">
+          {work.map((item) => (
+            <SideLink key={item.to} item={item} count={item.count ? counts[item.count] : 0} />
+          ))}
+          {setup.length > 0 && (
+            <p className="px-3 pt-6 pb-1.5 text-xs text-on-sign-2">Fleet and people</p>
+          )}
+          {setup.map((item) => (
+            <SideLink key={item.to} item={item} count={0} />
+          ))}
+        </nav>
+        <div className="mt-auto border-t border-white/15 p-3">
+          <Account />
+        </div>
+      </aside>
+
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-sign pr-2 pl-4 text-on-sign md:hidden">
+        <Logo className="text-lg" />
+        <NotificationBell />
+      </header>
+
+      <main id="main" className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12">
+        <div className="mx-auto max-w-6xl">
+          <ApiStatus />
+          <Outlet />
+        </div>
+      </main>
+
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        {tabs.map((item) => {
+          const count = item.count ? counts[item.count] : 0;
+          return (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap ${
-                  isActive
-                    ? 'bg-mint-300 text-ink'
-                    : 'text-sand-300 hover:bg-sand-800 hover:text-cream'
-                }`
+                `relative flex min-h-15 flex-1 flex-col items-center justify-center gap-1 text-xs ${isActive ? 'font-bold text-route' : 'text-fg-2'}`
               }
             >
+              <item.icon aria-hidden size={22} />
+              {item.label}
+              {count > 0 && <Count n={count} className="absolute top-1.5 left-[calc(50%+6px)]" />}
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMore(true)}
+          className={`flex min-h-15 flex-1 flex-col items-center justify-center gap-1 text-xs ${
+            overflow.some((i) => pathname.startsWith(i.to)) ? 'font-bold text-route' : 'text-fg-2'
+          }`}
+        >
+          <Menu aria-hidden size={22} />
+          More
+        </button>
+      </nav>
+      <Modal open={more} title="More" kind="sheet" onClose={() => setMore(false)}>
+        <nav aria-label="More" className="-mx-2 mb-4">
+          {overflow.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              onClick={() => setMore(false)}
+              className="flex min-h-12 items-center gap-3 rounded-md px-2 text-base font-semibold hover:bg-sunken"
+            >
+              <item.icon aria-hidden size={20} className="text-route" />
               {item.label}
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto hidden space-y-3 border-t border-sand-800 p-4 md:block">
-          <div>
-            <div className="text-sm font-medium">{me.name}</div>
-            <div className="text-xs text-sand-400">{formatIndianMobile(me.phone)}</div>
-            <div className="mt-1 text-xs text-sand-400">
-              {me.roles.map((r) => ROLE_LABELS[r]).join(', ')}
-            </div>
-          </div>
-          <Button variant="secondary" className="w-full" onClick={() => void logout()}>
-            Log out
-          </Button>
-          <ApiStatus />
+        <Account onSurface />
+      </Modal>
+      <Toaster />
+    </div>
+  );
+}
+
+function Count({ n, className = '' }: { n: number; className?: string }) {
+  return (
+    <span
+      className={`min-w-5 rounded-full bg-action px-1.5 pt-px text-center text-xs leading-5 font-bold text-on-action ${className}`}
+    >
+      {n > 9 ? '9+' : n}
+    </span>
+  );
+}
+
+function SideLink({ item, count }: { item: Item; count: number }) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === '/'}
+      className={({ isActive }) =>
+        `flex min-h-10 items-center gap-3 rounded-md px-3 pt-0.5 focus-visible:outline-sign-mark ${
+          isActive
+            ? 'bg-sign-2 font-bold text-on-sign shadow-[inset_3px_0_0_var(--c-sign-mark)]'
+            : 'text-on-sign-2 hover:bg-sign-2 hover:text-on-sign'
+        }`
+      }
+    >
+      <item.icon aria-hidden size={18} className="-mt-0.5" />
+      <span className="flex-1">{item.label}</span>
+      {count > 0 && <Count n={count} />}
+    </NavLink>
+  );
+}
+
+function Account({ onSurface = false }: { onSurface?: boolean }) {
+  const me = useMe();
+  const { logout } = useAuth();
+  return (
+    <div className={onSurface ? 'border-t border-line pt-4' : 'flex items-center gap-2 px-2'}>
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-semibold">{me.name}</div>
+        <div className={`truncate text-xs ${onSurface ? 'text-fg-3' : 'text-on-sign-2'}`}>
+          {onSurface && `${formatIndianMobile(me.phone)}, `}
+          {me.roles.map((r) => ROLE_LABELS[r]).join(', ')}
         </div>
-      </aside>
-      <main className="min-w-0 flex-1 px-4 py-8 md:px-8">
-        <div className="mx-auto max-w-6xl">
-          <Outlet />
-        </div>
-        <div className="mt-8 md:hidden">
-          <Button variant="secondary" onClick={() => void logout()}>
-            Log out
-          </Button>
-        </div>
-      </main>
+      </div>
+      {onSurface ? (
+        <Button variant="secondary" className="mt-4 w-full" onClick={() => void logout()}>
+          Log out
+        </Button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void logout()}
+          aria-label="Log out"
+          title="Log out"
+          className="flex h-10 w-10 items-center justify-center rounded-md text-on-sign-2 hover:bg-sign-2 hover:text-on-sign focus-visible:outline-sign-mark"
+        >
+          <LogOut aria-hidden size={18} />
+        </button>
+      )}
     </div>
   );
 }

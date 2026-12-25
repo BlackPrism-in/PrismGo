@@ -1,30 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
 import '../../app/logo.dart';
 import '../../app/theme.dart';
-import '../../core/phone.dart';
+import '../../core/api.dart';
+import '../../shared/format.dart';
+import '../../shared/trip.dart';
 import '../../shared/widgets.dart';
-import '../auth/session_controller.dart';
+import '../approvals/approval_card.dart';
 import '../requests/requests_providers.dart';
+import 'account_sheet.dart';
 import 'api_health.dart';
 
-const _roleLabels = {
-  Role.requester: 'Requester',
-  Role.hod: 'HOD',
-  Role.transportManager: 'Transport Manager',
-  Role.superAdmin: 'Super Admin',
-};
-
-const _upcoming = {
-  RequestStatus.pendingApproval,
-  RequestStatus.approved,
-  RequestStatus.assigned,
-  RequestStatus.inProgress,
-};
-
+/// Each role's next job, first. People with two roles see both, most urgent on top.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, required this.me});
 
@@ -32,32 +23,19 @@ class HomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final isHod = me.roles.contains(Role.hod);
     final canRequest = isHod || me.roles.contains(Role.requester);
-    final isManager =
-        me.roles.contains(Role.transportManager) ||
-        me.roles.contains(Role.superAdmin);
-    final mine = canRequest
-        ? ref.watch(requestsProvider(myRequestsQuery))
-        : null;
-    final pending = isHod
-        ? ref.watch(requestsProvider(pendingApprovalsQuery))
-        : null;
-    final upcoming =
-        (mine?.value ?? []).where((r) => _upcoming.contains(r.status)).toList()
-          ..sort((a, b) => a.startAt.compareTo(b.startAt));
 
     return Scaffold(
       appBar: AppBar(
         title: const Logo(fontSize: 22),
         actions: [
           IconButton(
-            tooltip: 'Log out',
-            icon: const Icon(Icons.logout),
-            onPressed: () =>
-                ref.read(sessionControllerProvider.notifier).logout(),
+            tooltip: 'Account',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => showAccountSheet(context, ref, me),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: RefreshIndicator(
@@ -66,91 +44,30 @@ class HomeScreen extends ConsumerWidget {
           ref.invalidate(apiHealthProvider);
         },
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           children: [
             Text(
               'Hello, ${me.name.split(' ').first}',
-              style: theme.textTheme.headlineSmall,
+              style: context.text.headlineMedium,
             ),
-            const SizedBox(height: 4),
-            Text(me.orgName),
-            const SizedBox(height: 16),
-            if (canRequest)
+            Text(
+              DateFormat('EEEE, d MMMM').format(DateTime.now()),
+              style: context.text.bodyMedium?.copyWith(
+                color: context.tokens.fg2,
+              ),
+            ),
+            const _ApiStatus(),
+            if (canRequest) ...[
+              const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => context.push('/requests/new'),
                 icon: const Icon(Icons.add),
-                label: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text('Request a vehicle'),
-                ),
-              ),
-            if (isHod && (pending?.value?.isNotEmpty ?? false)) ...[
-              const SizedBox(height: 12),
-              Card(
-                color: Brand.coralLight,
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.fact_check_outlined,
-                    color: Brand.ink,
-                  ),
-                  title: Text(
-                    '${pending!.value!.length} waiting for your approval',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.go('/approvals'),
-                ),
+                label: const Text('Request a vehicle'),
               ),
             ],
-            if (isManager)
-              const Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Brand.mint,
-                    foregroundColor: Brand.ink,
-                    child: Icon(Icons.desktop_windows_outlined),
-                  ),
-                  title: Text('Use the web app'),
-                  subtitle: Text(
-                    'Assignment, live map and master data are on the web.',
-                  ),
-                ),
-              ),
-            if (canRequest) ...[
-              const SizedBox(height: 20),
-              Text('Your upcoming trips', style: theme.textTheme.titleSmall),
-              if (mine?.isLoading ?? false)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (upcoming.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'No upcoming trips.',
-                    style: TextStyle(color: Brand.sand600),
-                  ),
-                ),
-              for (final r in upcoming)
-                RequestTile(
-                  request: r,
-                  onTap: () => context.push('/requests/${r.id}'),
-                ),
-            ],
-            const SizedBox(height: 20),
-            Card(
-              child: ListTile(
-                title: Text(me.name),
-                subtitle: Text(
-                  '${formatIndianMobile(me.phone)}\n'
-                  '${me.roles.map((r) => _roleLabels[r]).join(', ')}',
-                ),
-                isThreeLine: true,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const _ApiStatus(),
+            if (isHod) const _ToApprove(),
+            if (isTransport(me)) const _TransportToday(),
+            if (canRequest) _MyTrips(isHod: isHod),
           ],
         ),
       ),
@@ -158,28 +75,245 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
+class _ToApprove extends ConsumerWidget {
+  const _ToApprove();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(requestsProvider(pendingApprovalsQuery)).value;
+    final list = sortTrips(pending ?? const []).upcoming;
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle('Waiting for your approval', count: list.length),
+        for (final r in list.take(2))
+          ApprovalCard(key: ValueKey(r.id), request: r),
+        if (list.length > 2)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => context.go('/approvals'),
+              child: Text('See all ${list.length}'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _TransportToday extends ConsumerWidget {
+  const _TransportToday();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final toAssign = ref.watch(requestsProvider(toAssignQuery));
+    final booked = ref.watch(requestsProvider(bookedQuery)).value;
+    final driving = ref.watch(requestsProvider(onRoadQuery)).value ?? const [];
+    final waiting = sortTrips(toAssign.value ?? const []).upcoming;
+    final today = sortTrips(
+      booked ?? const [],
+    ).upcoming.where((r) => formatDay(r.startAt) == 'Today').toList();
+
+    Widget board(List<RequestDto> list) => TripBoard(
+      children: [
+        for (final r in list)
+          TripRow(
+            request: r,
+            showRequester: true,
+            showStatus: false,
+            onTap: () => context.push('/requests/${r.id}'),
+          ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle('Needs a vehicle', count: waiting.length),
+        if (toAssign.hasError)
+          Notice(errorMessage(toAssign.error!), bad: true)
+        else if (toAssign.value == null)
+          const _Loading()
+        else if (waiting.isEmpty)
+          const EmptyNote('Every approved trip has a vehicle.')
+        else
+          TripBoard(
+            children: [
+              for (final r in waiting.take(5))
+                TripRow(
+                  request: r,
+                  showRequester: true,
+                  showStatus: false,
+                  onTap: () => context.push('/requests/${r.id}/assign'),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    color: context.tokens.route,
+                  ),
+                ),
+            ],
+          ),
+        if (driving.isNotEmpty) ...[
+          SectionTitle('On the road now', count: driving.length),
+          board(driving),
+        ],
+        if (today.isNotEmpty) ...[
+          SectionTitle('Leaving later today', count: today.length),
+          board(today),
+        ],
+      ],
+    );
+  }
+}
+
+class _MyTrips extends ConsumerWidget {
+  const _MyTrips({required this.isHod});
+
+  final bool isHod;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mine = ref.watch(requestsProvider(myRequestsQuery));
+    final trips = sortTrips(mine.value ?? const []);
+    final next = trips.upcoming.firstOrNull;
+    final later = trips.upcoming.skip(1).take(4).toList();
+    final lapsed = trips.lapsed.length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Your next trip'),
+        if (mine.hasError)
+          Notice(errorMessage(mine.error!), bad: true)
+        else if (mine.value == null)
+          const _Loading()
+        else if (next == null)
+          EmptyNote(
+            isHod
+                ? 'Nothing booked. Your own requests go straight to the transport desk.'
+                : 'Nothing booked. Say where and when, and an HOD will approve it.',
+          )
+        else
+          TripTicket(request: next),
+        if (later.isNotEmpty) ...[
+          const SectionTitle('After that'),
+          TripBoard(
+            children: [
+              for (final r in later)
+                TripRow(
+                  request: r,
+                  onTap: () => context.push('/requests/${r.id}'),
+                ),
+            ],
+          ),
+        ],
+        if (lapsed > 0) ...[
+          const SizedBox(height: 16),
+          Notice(
+            lapsed == 1
+                ? "1 request passed its pickup time and didn't run."
+                : "$lapsed requests passed their pickup time and didn't run.",
+            onTap: () => context.go('/requests'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The trip someone is about to take.
+class TripTicket extends StatelessWidget {
+  const TripTicket({super.key, required this.request});
+
+  final RequestDto request;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = request;
+    final t = context.tokens;
+    return Panel(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () => context.push('/requests/${r.id}'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        formatTime(r.startAt),
+                        style: context.text.headlineMedium,
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          formatDay(r.startAt),
+                          style: context.text.titleMedium?.copyWith(
+                            color: t.fg2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  RouteLine(pickup: r.pickup, drop: r.drop),
+                  const SizedBox(height: 18),
+                  TripProgress(r.status),
+                  const SizedBox(height: 14),
+                  Text(
+                    nextStep(r),
+                    style: context.text.bodyMedium?.copyWith(color: t.fg2),
+                  ),
+                ],
+              ),
+            ),
+            if (r.trip != null)
+              Container(
+                color: t.sunken,
+                padding: const EdgeInsets.all(16),
+                child: VehicleRow(r.trip!),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(24),
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
+/// Silent while everything works; says what is affected when it doesn't.
 class _ApiStatus extends ConsumerWidget {
   const _ApiStatus();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (label, color) = ref
-        .watch(apiHealthProvider)
-        .when(
-          loading: () => ('Checking API…', Brand.sand500),
-          error: (_, _) => ('API unreachable', Brand.coral),
-          data: (h) => switch (h) {
-            ApiHealth.online => ('API online', Brand.mintText),
-            ApiHealth.degraded => ('API degraded', Brand.coral),
-            ApiHealth.unreachable => ('API unreachable', Brand.coral),
-          },
-        );
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Chip(
-        avatar: Icon(Icons.circle, size: 12, color: color),
-        label: Text(label),
-      ),
+    final message = switch (ref.watch(apiHealthProvider).value) {
+      ApiHealth.degraded =>
+        'PrismGo is having trouble. Updates and alerts may be late.',
+      ApiHealth.unreachable =>
+        "Can't reach PrismGo. What you see may be out of date.",
+      _ => null,
+    };
+    if (message == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Notice(message),
     );
   }
 }

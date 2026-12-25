@@ -6,6 +6,8 @@ import 'package:prismgo_api/prismgo_api.dart';
 
 import '../../app/theme.dart';
 import '../../core/api.dart';
+import '../../shared/trip.dart';
+import '../../shared/widgets.dart';
 
 /// Looks up addresses through the API (`/places/search`). Swappable in tests.
 typedef PlaceSearch = Future<List<LocationDto>> Function(String query);
@@ -52,6 +54,7 @@ class _PlaceFieldState extends ConsumerState<PlaceField> {
   late final _address = TextEditingController(text: widget.initial?.address);
   late LocationDto? _selected = widget.initial;
   List<LocationDto> _suggestions = const [];
+  final _focus = FocusNode();
   Timer? _debounce;
   int _searchId = 0;
   bool _searching = false;
@@ -59,8 +62,15 @@ class _PlaceFieldState extends ConsumerState<PlaceField> {
   String? _searchError;
 
   @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() => setState(() {}));
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
+    _focus.dispose();
     _address.dispose();
     super.dispose();
   }
@@ -116,7 +126,10 @@ class _PlaceFieldState extends ConsumerState<PlaceField> {
     widget.onChanged(place);
   }
 
-  String? get _errorText {
+  bool get _failed =>
+      _searchError != null || (_searched && _suggestions.isEmpty);
+
+  String? get _hint {
     if (_selected != null || _address.text.trim().isEmpty) return null;
     if (_searchError != null) return _searchError;
     if (_address.text.trim().length < 3) return 'Type at least 3 letters';
@@ -129,20 +142,27 @@ class _PlaceFieldState extends ConsumerState<PlaceField> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final t = context.tokens;
+    // Recent places only while the field is empty and in use, so the form stays short.
+    final showRecent =
+        _focus.hasFocus && _address.text.trim().isEmpty && _selected == null;
+    final options = _suggestions.isNotEmpty
+        ? _suggestions
+        : showRecent
+        ? widget.recent.take(4).toList()
+        : const <LocationDto>[];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(widget.label, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
         TextField(
           key: Key('place-${widget.label}'),
           controller: _address,
+          focusNode: _focus,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            labelText: '${widget.label} address',
+            labelText: widget.label,
             hintText: 'Search area, road or landmark',
-            prefixIcon: const Icon(Icons.search),
             suffixIcon: _searching
                 ? const Padding(
                     padding: EdgeInsets.all(14),
@@ -152,9 +172,16 @@ class _PlaceFieldState extends ConsumerState<PlaceField> {
                     ),
                   )
                 : _selected != null
-                ? const Icon(Icons.check_circle, color: Brand.mintText)
+                ? Icon(
+                    Icons.check_circle,
+                    color: t.route,
+                    semanticLabel: 'Address found',
+                  )
                 : null,
-            errorText: _errorText,
+            // Guidance while typing is not an error; a failed search is.
+            helperText: _failed ? null : _hint,
+            errorText: _failed ? _hint : null,
+            helperMaxLines: 2,
             errorMaxLines: 2,
           ),
           onChanged: _onTyped,
@@ -162,39 +189,31 @@ class _PlaceFieldState extends ConsumerState<PlaceField> {
             if (_address.text.trim().length >= 3) _search();
           },
         ),
-        if (_suggestions.isNotEmpty)
-          Card(
-            margin: const EdgeInsets.only(top: 4),
-            child: Column(
-              children: [
-                for (final p in _suggestions)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.place_outlined),
-                    title: Text(p.address),
-                    onTap: () => _pick(p),
-                  ),
-              ],
-            ),
-          ),
-        if (widget.recent.isNotEmpty && _selected == null) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
+        if (options.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          TripBoard(
             children: [
-              for (final p in widget.recent)
-                ActionChip(
-                  label: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 220),
-                    child: Text(p.address, overflow: TextOverflow.ellipsis),
+              for (final p in options)
+                ListTile(
+                  leading: Icon(
+                    _suggestions.isNotEmpty
+                        ? Icons.place_outlined
+                        : Icons.history,
+                    color: _suggestions.isNotEmpty ? t.route : t.fg3,
                   ),
-                  avatar: const Icon(
-                    Icons.history,
-                    size: 16,
-                    color: Brand.sand600,
+                  title: Text(
+                    splitPlace(p).name,
+                    style: context.text.titleSmall,
                   ),
-                  onPressed: () => _pick(p),
+                  subtitle: splitPlace(p).area.isEmpty
+                      ? null
+                      : Text(
+                          splitPlace(p).area,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.bodySmall,
+                        ),
+                  onTap: () => _pick(p),
                 ),
             ],
           ),

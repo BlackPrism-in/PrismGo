@@ -8,6 +8,7 @@ import '../core/realtime.dart';
 import '../features/auth/session_controller.dart';
 import '../features/notifications/notifications_providers.dart';
 import '../features/requests/requests_providers.dart';
+import '../shared/trip.dart';
 
 class _Tab {
   const _Tab(this.path, this.label, this.icon, this.selectedIcon);
@@ -26,6 +27,10 @@ class AppShell extends ConsumerWidget {
   final String location;
   final Widget child;
 
+  /// Badges count what can still be acted on, not trips whose time has passed.
+  static int _open(List<RequestDto>? list) =>
+      sortTrips(list ?? const []).upcoming.length;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(realtimeProvider);
@@ -35,18 +40,22 @@ class AppShell extends ConsumerWidget {
     final canRequest = isHod || (me?.roles.contains(Role.requester) ?? false);
     final unread = ref.watch(unreadCountProvider);
     final pending = isHod
-        ? ref.watch(requestsProvider(pendingApprovalsQuery)).value?.length ?? 0
+        ? _open(ref.watch(requestsProvider(pendingApprovalsQuery)).value)
         : 0;
+    final transport = isTransport(me);
+    final toAssign = transport
+        ? _open(ref.watch(requestsProvider(toAssignQuery)).value)
+        : 0;
+    final counts = {
+      '/approvals': pending,
+      '/dispatch': toAssign,
+      '/notifications': unread,
+    };
 
     final tabs = [
-      const _Tab('/', 'Home', Icons.home_outlined, Icons.home),
+      const _Tab('/', 'Today', Icons.home_outlined, Icons.home),
       if (canRequest)
-        const _Tab(
-          '/requests',
-          'Requests',
-          Icons.directions_car_outlined,
-          Icons.directions_car,
-        ),
+        const _Tab('/requests', 'My trips', Icons.route_outlined, Icons.route),
       if (isHod)
         const _Tab(
           '/approvals',
@@ -54,6 +63,15 @@ class AppShell extends ConsumerWidget {
           Icons.fact_check_outlined,
           Icons.fact_check,
         ),
+      if (transport) ...[
+        const _Tab(
+          '/dispatch',
+          'Dispatch',
+          Icons.assignment_ind_outlined,
+          Icons.assignment_ind,
+        ),
+        const _Tab('/live', 'Map', Icons.map_outlined, Icons.map),
+      ],
       const _Tab(
         '/notifications',
         'Alerts',
@@ -77,14 +95,7 @@ class AppShell extends ConsumerWidget {
         destinations: [
           for (final t in tabs)
             NavigationDestination(
-              icon: badged(
-                t.icon,
-                t.path == '/notifications'
-                    ? unread
-                    : t.path == '/approvals'
-                    ? pending
-                    : 0,
-              ),
+              icon: badged(t.icon, counts[t.path] ?? 0),
               selectedIcon: Icon(t.selectedIcon),
               label: t.label,
             ),

@@ -7,6 +7,8 @@ import 'package:prismgo_api/prismgo_api.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../shared/format.dart';
+import '../../shared/widgets.dart';
+import 'map_parts.dart';
 import 'trip_track.dart';
 
 /// Pickup, drop, driven path and the live vehicle for one trip.
@@ -21,8 +23,8 @@ class TripMapCard extends ConsumerWidget {
     final track = ref.watch(tripTrackProvider(tripId));
     final fix = ref.watch(liveFixProvider(tripId));
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return Panel(
+      padding: EdgeInsets.zero,
       child: track.when(
         loading: () => const SizedBox(
           height: 260,
@@ -30,7 +32,7 @@ class TripMapCard extends ConsumerWidget {
         ),
         error: (e, _) => Padding(
           padding: const EdgeInsets.all(16),
-          child: Text('Map unavailable: ${errorMessage(e)}'),
+          child: Text("The map can't load: ${errorMessage(e)}"),
         ),
         data: (t) => _MapBody(track: t, fix: fix),
       ),
@@ -72,24 +74,25 @@ class _MapBody extends StatelessWidget {
         if (live)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: vehicle == null
-                        ? "Waiting for the vehicle's GPS…"
-                        : eta != null
-                        ? 'About $eta min to $etaTo'
-                        : 'Live',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  vehicle == null
+                      ? 'The vehicle shows here once its GPS sends a position.'
+                      : eta != null
+                      ? 'About $eta min to $etaTo'
+                      : 'Live position',
+                  style: vehicle == null
+                      ? context.text.bodyMedium
+                      : context.text.titleMedium,
+                ),
+                if (updated != null)
+                  Text(
+                    'Updated ${timeAgo(updated)}. Times are estimates.',
+                    style: context.text.bodySmall,
                   ),
-                  if (updated != null)
-                    TextSpan(
-                      text: ' · updated ${timeAgo(updated)}',
-                      style: const TextStyle(color: Brand.sand500),
-                    ),
-                ],
-              ),
+              ],
             ),
           ),
         SizedBox(
@@ -101,43 +104,51 @@ class _MapBody extends StatelessWidget {
                 padding: const EdgeInsets.all(40),
                 maxZoom: 15,
               ),
+              // One finger scrolls the page this map sits in; two move the map.
+              interactionOptions: const InteractionOptions(
+                flags:
+                    InteractiveFlag.pinchZoom |
+                    InteractiveFlag.pinchMove |
+                    InteractiveFlag.doubleTapZoom,
+              ),
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'in.blackprism.prismgo',
-              ),
+              streetTiles(context),
               PolylineLayer(
                 polylines: [
                   Polyline(
                     points: [pickup, drop],
-                    color: Brand.sand500,
+                    color: Tokens.mapPlanned,
                     strokeWidth: 2,
                     pattern: StrokePattern.dashed(segments: const [8, 8]),
                   ),
                   if (path.length > 1)
-                    Polyline(points: path, color: Brand.coral, strokeWidth: 4),
+                    Polyline(
+                      points: path,
+                      color: Tokens.mapRoute,
+                      strokeWidth: 5,
+                    ),
                 ],
               ),
               MarkerLayer(
                 markers: [
-                  _stop(pickup, 'P', Brand.ink, Brand.cream),
-                  _stop(drop, 'D', Brand.coral, Brand.ink),
+                  _stop(pickup, 'P', Colors.white, Tokens.mapRoute),
+                  _stop(drop, 'D', Tokens.mapRoute, Colors.white),
                   if (vehicle != null && live)
                     Marker(
                       point: vehicle,
                       width: 34,
                       height: 34,
-                      child: _VehicleDot(
-                        onTrip: track.status == TripStatus.inProgress,
+                      child: VehicleDot(
+                        color: track.status == TripStatus.inProgress
+                            ? Tokens.action
+                            : Tokens.mint,
                         heading: heading,
                       ),
                     ),
                 ],
               ),
-              const SimpleAttributionWidget(
-                source: Text('OpenStreetMap contributors'),
-              ),
+              const MapCredit(),
             ],
           ),
         ),
@@ -153,7 +164,7 @@ class _MapBody extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         shape: BoxShape.circle,
-        border: Border.all(color: Brand.ink, width: 1.5),
+        border: Border.all(color: Tokens.ink, width: 1.5),
       ),
       alignment: Alignment.center,
       child: Text(
@@ -162,32 +173,4 @@ class _MapBody extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _VehicleDot extends StatelessWidget {
-  const _VehicleDot({required this.onTrip, required this.heading});
-
-  final bool onTrip;
-  final double? heading;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Vehicle',
-      child: Container(
-        decoration: BoxDecoration(
-          color: onTrip ? Brand.coral : Brand.mint,
-          shape: BoxShape.circle,
-          border: Border.all(color: Brand.ink, width: 2),
-          boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black26)],
-        ),
-        child: heading == null
-            ? const Icon(Icons.directions_car, size: 18, color: Brand.ink)
-            : Transform.rotate(
-                angle: heading! * 3.1415926535 / 180,
-                child: const Icon(Icons.navigation, size: 18, color: Brand.ink),
-              ),
-      ),
-    );
-  }
 }

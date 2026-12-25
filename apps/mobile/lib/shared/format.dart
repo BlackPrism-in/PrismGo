@@ -1,12 +1,30 @@
 import 'package:intl/intl.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
-final _dateTime = DateFormat('EEE d MMM, h:mm a');
 final _time = DateFormat('h:mm a');
+final _day = DateFormat('EEE d MMM');
 
-/// "Fri 16 Oct, 10:00 AM" in the phone's time zone.
-String formatDateTime(DateTime d) => _dateTime.format(d.toLocal());
-String formatTime(DateTime d) => _time.format(d.toLocal());
+/// "Fri 16 Oct, 10:00 am" in the phone's time zone.
+String formatDateTime(DateTime d) =>
+    '${_day.format(d.toLocal())}, ${formatTime(d)}';
+String formatTime(DateTime d) => _time.format(d.toLocal()).toLowerCase();
+
+/// "Today", "Tomorrow", "Yesterday" or "Sat 26 Dec".
+String formatDay(DateTime d, {DateTime? now}) {
+  final a = d.toLocal();
+  final b = (now ?? DateTime.now()).toLocal();
+  final days = DateTime.utc(
+    a.year,
+    a.month,
+    a.day,
+  ).difference(DateTime.utc(b.year, b.month, b.day)).inDays;
+  return switch (days) {
+    0 => 'Today',
+    1 => 'Tomorrow',
+    -1 => 'Yesterday',
+    _ => _day.format(a),
+  };
+}
 
 String timeAgo(DateTime d, {DateTime? now}) {
   final mins = (now ?? DateTime.now()).difference(d).inMinutes;
@@ -19,10 +37,10 @@ String timeAgo(DateTime d, {DateTime? now}) {
 
 String statusLabel(RequestStatus s) => switch (s) {
   RequestStatus.draft => 'Draft',
-  RequestStatus.pendingApproval => 'Awaiting approval',
-  RequestStatus.approved => 'Approved',
+  RequestStatus.pendingApproval => 'Waiting for approval',
+  RequestStatus.approved => 'Waiting for a vehicle',
   RequestStatus.rejected => 'Not approved',
-  RequestStatus.assigned => 'Vehicle assigned',
+  RequestStatus.assigned => 'Vehicle booked',
   RequestStatus.inProgress => 'On the way',
   RequestStatus.completed => 'Completed',
   RequestStatus.cancelled => 'Cancelled',
@@ -30,11 +48,11 @@ String statusLabel(RequestStatus s) => switch (s) {
 
 String timelineLabel(TimelineType t) => switch (t) {
   TimelineType.created => 'Request created',
-  TimelineType.submitted => 'Submitted for approval',
-  TimelineType.autoApproved => 'Approved (requester is the HOD)',
+  TimelineType.submitted => 'Sent for approval',
+  TimelineType.autoApproved => 'Approved (requested by an HOD)',
   TimelineType.approved => 'Approved',
   TimelineType.rejected => 'Not approved',
-  TimelineType.assigned => 'Vehicle and driver assigned',
+  TimelineType.assigned => 'Vehicle booked',
   TimelineType.reassigned => 'Vehicle or driver changed',
   TimelineType.started => 'Trip started',
   TimelineType.pickedUp => 'Picked up',
@@ -43,15 +61,3 @@ String timelineLabel(TimelineType t) => switch (t) {
   TimelineType.gpsLost => 'GPS signal lost',
   TimelineType.cancelled => 'Cancelled',
 };
-
-/// Parses "26.7187, 88.4250" (as copied from Google Maps); null when invalid.
-({double lat, double lng})? parseCoords(String text) {
-  final m = RegExp(
-    r'^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$',
-  ).firstMatch(text);
-  if (m == null) return null;
-  final lat = double.parse(m[1]!);
-  final lng = double.parse(m[2]!);
-  if (lat.abs() > 90 || lng.abs() > 180) return null;
-  return (lat: lat, lng: lng);
-}

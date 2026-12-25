@@ -23,6 +23,7 @@ class NotificationsScreen extends ConsumerWidget {
         actions: [
           if (unread > 0)
             TextButton(
+              style: TextButton.styleFrom(foregroundColor: Tokens.onSign),
               onPressed: actions.markAllRead,
               child: const Text('Mark all read'),
             ),
@@ -37,7 +38,9 @@ class NotificationsScreen extends ConsumerWidget {
         data: (list) => list.isEmpty
             ? const EmptyState(
                 icon: Icons.notifications_none,
-                message: 'No alerts yet.',
+                message:
+                    'No alerts yet. Approvals, vehicle bookings and trip '
+                    'updates show up here.',
               )
             : RefreshIndicator(
                 onRefresh: () => ref.refresh(notificationsProvider.future),
@@ -48,25 +51,27 @@ class NotificationsScreen extends ConsumerWidget {
                     final n = list[i];
                     final isUnread = n.readAt == null;
                     return ListTile(
-                      tileColor: isUnread
-                          ? Brand.coralLight.withValues(alpha: 0.35)
-                          : null,
+                      tileColor: context.tokens.surface,
+                      contentPadding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                       title: Text(
                         n.title,
-                        style: TextStyle(
+                        style: context.text.bodyMedium?.copyWith(
                           fontWeight: isUnread
-                              ? FontWeight.w600
-                              : FontWeight.normal,
+                              ? FontWeight.w700
+                              : FontWeight.w400,
                         ),
                       ),
-                      subtitle: Text('${n.body}\n${timeAgo(n.createdAt)}'),
+                      subtitle: Text(
+                        '${n.body.replaceAll(' · ', ', ')}\n${timeAgo(n.createdAt)}',
+                        style: context.text.bodySmall,
+                      ),
                       isThreeLine: true,
                       trailing: isUnread
                           ? const Icon(
                               Icons.circle,
                               size: 10,
-                              color: Brand.coral,
-                              semanticLabel: 'unread',
+                              color: Tokens.action,
+                              semanticLabel: 'Unread',
                             )
                           : null,
                       onTap: () {

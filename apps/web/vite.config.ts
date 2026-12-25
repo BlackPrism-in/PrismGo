@@ -15,5 +15,7 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // contrast.test.ts reads the design tokens; other styles stay empty in tests.
+    css: { include: /index\.css/ },
   },
 });

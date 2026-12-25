@@ -4,9 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
 import '../../core/api.dart';
+import '../../shared/trip.dart';
 import '../../shared/widgets.dart';
-import '../requests/decision_sheet.dart';
 import '../requests/requests_providers.dart';
+import 'approval_card.dart';
 
 class ApprovalsScreen extends ConsumerWidget {
   const ApprovalsScreen({super.key});
@@ -23,6 +24,7 @@ class ApprovalsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Approvals')),
       body: pending.when(
+        skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => EmptyState(
           icon: Icons.cloud_off_outlined,
@@ -32,64 +34,48 @@ class ApprovalsScreen extends ConsumerWidget {
             child: const Text('Try again'),
           ),
         ),
-        data: (list) => RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(requestsProvider);
-            await ref.read(requestsProvider(pendingApprovalsQuery).future);
-          },
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                'Waiting for you (${list.length})',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              if (list.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: EmptyState(
-                    icon: Icons.task_alt,
-                    message: "You're all caught up.",
+        data: (list) {
+          final trips = sortTrips(list);
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(requestsProvider);
+              await ref.read(requestsProvider(pendingApprovalsQuery).future);
+            },
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              children: [
+                SectionTitle('Waiting for you', count: trips.upcoming.length),
+                if (trips.upcoming.isEmpty)
+                  const EmptyNote(
+                    "You're all caught up. New requests appear here on their own.",
                   ),
-                ),
-              for (final r in list)
-                RequestTile(
-                  request: r,
-                  showRequester: true,
-                  onTap: () => context.push('/requests/${r.id}'),
-                  trailing: Row(
+                for (final r in trips.upcoming)
+                  ApprovalCard(key: ValueKey(r.id), request: r),
+                if (trips.lapsed.isNotEmpty) ...[
+                  SectionTitle(
+                    'Pickup time has passed',
+                    count: trips.lapsed.length,
+                  ),
+                  for (final r in trips.lapsed)
+                    ApprovalCard(key: ValueKey(r.id), request: r),
+                ],
+                if (recent.isNotEmpty) ...[
+                  const SectionTitle('Already decided'),
+                  TripBoard(
                     children: [
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () =>
-                              showDecisionSheet(context, r, Decision.approve),
-                          child: const Text('Approve'),
+                      for (final r in recent)
+                        TripRow(
+                          request: r,
+                          showRequester: true,
+                          onTap: () => context.push('/requests/${r.id}'),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () =>
-                              showDecisionSheet(context, r, Decision.reject),
-                          child: const Text('Decline'),
-                        ),
-                      ),
                     ],
                   ),
-                ),
-              if (recent.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text('Recent', style: Theme.of(context).textTheme.titleSmall),
-                for (final r in recent)
-                  RequestTile(
-                    request: r,
-                    showRequester: true,
-                    onTap: () => context.push('/requests/${r.id}'),
-                  ),
+                ],
               ],
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

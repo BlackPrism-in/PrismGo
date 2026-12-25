@@ -1,44 +1,90 @@
-import { useMemo, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowDownUp, Minus, Plus } from 'lucide-react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { hasRole, useMe } from '../../auth/auth-context';
 import { PlaceInput } from '../../components/PlaceInput';
-import { Button, ErrorBanner, PageHeader, TextField } from '../../components/ui';
+import {
+  Button,
+  ErrorBanner,
+  Field,
+  Input,
+  PageHeader,
+  Skeleton,
+  Suggestions,
+  TextField,
+} from '../../components/ui';
+import { toast } from '../../lib/toast';
 import { patch, post } from '../../lib/api';
-import { fromLocalInput, toLocalInput } from '../../lib/format';
+import { formatDay, fromLocalInput, toLocalInput } from '../../lib/format';
 import { useRequest, useRequests } from '../../lib/queries';
 import type { CreateRequest, Place, TripRequest } from '../../lib/types';
-import { useQueryClient } from '@tanstack/react-query';
 
-/** New request (/requests/new) or edit (/requests/:id/edit). */
+const PURPOSES = ['Client meeting', 'Site visit', 'Airport or station', 'Office errand'];
+const MAX_PEOPLE = 60;
+
+/** New request (/requests/new, or ?again=<id> to repeat one) or edit (/requests/:id/edit). */
 export function RequestFormPage() {
   const { id } = useParams();
-  const existing = useRequest(id ?? '');
-  if (id && !existing.data) {
-    return (
-      <p className="text-sm text-sand-500">
-        {existing.error ? (existing.error as Error).message : 'Loading…'}
-      </p>
+  const [params] = useSearchParams();
+  const again = id ? null : params.get('again');
+  const source = useRequest(id ?? again ?? '');
+  if ((id || again) && !source.data) {
+    return source.error ? (
+      <ErrorBanner error={source.error} />
+    ) : (
+      <Skeleton rows={3} className="h-28" />
     );
   }
-  return <RequestForm existing={id ? existing.data! : null} />;
+  return (
+    <RequestForm
+      key={id ?? again ?? 'new'}
+      existing={id ? source.data! : null}
+      template={source.data ?? null}
+    />
+  );
 }
 
-function RequestForm({ existing }: { existing: TripRequest | null }) {
+function RequestForm({
+  existing,
+  template,
+}: {
+  existing: TripRequest | null;
+  template: TripRequest | null;
+}) {
   const navigate = useNavigate();
+  const me = useMe();
   const qc = useQueryClient();
   const mine = useRequests('scope=mine');
-  const [pickup, setPickup] = useState<Place | null>(existing?.pickup ?? null);
-  const [drop, setDrop] = useState<Place | null>(existing?.drop ?? null);
-  const [startAt, setStartAt] = useState(existing ? toLocalInput(existing.startAt) : '');
-  const [returnAt, setReturnAt] = useState(
-    existing?.returnAt ? toLocalInput(existing.returnAt) : '',
-  );
-  const [passengers, setPassengers] = useState(String(existing?.passengers ?? 1));
-  const [purpose, setPurpose] = useState(existing?.purpose ?? '');
-  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const ids = useId();
+  // Read once: today and tomorrow must not shift while someone fills in the form.
+  const [days] = useState(() => {
+    const now = Date.now();
+    return [0, 1].map((d) =>
+      toLocalInput(new Date(now + d * 86_400_000).toISOString()).slice(0, 10),
+    );
+  });
+  const [today, tomorrow] = days as [string, string];
+  const [openedAt] = useState(() => toLocalInput(new Date().toISOString()));
+
+  const start = existing ? toLocalInput(existing.startAt) : '';
+  const back = existing?.returnAt ? toLocalInput(existing.returnAt) : '';
+  const [pickup, setPickup] = useState<Place | null>(template?.pickup ?? null);
+  const [drop, setDrop] = useState<Place | null>(template?.drop ?? null);
+  /** Changes on swap, so both fields reload their text. */
+  const [swaps, setSwaps] = useState(0);
+  const [date, setDate] = useState(start ? start.slice(0, 10) : today);
+  const [time, setTime] = useState(start.slice(11));
+  const [roundTrip, setRoundTrip] = useState(!!back);
+  /** Empty means "same day as pickup". */
+  const [backDate, setBackDate] = useState(back.slice(0, 10));
+  const [backTime, setBackTime] = useState(back.slice(11));
+  const [passengers, setPassengers] = useState(template?.passengers ?? 1);
+  const [purpose, setPurpose] = useState(template?.purpose ?? '');
+  const [notes, setNotes] = useState(template?.notes ?? '');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
-  // Up to 6 distinct places from earlier requests, as one-tap shortcuts.
   const recent = useMemo(() => {
     const seen = new Map<string, Place>();
     for (const r of mine.data ?? []) {
@@ -47,11 +93,28 @@ function RequestForm({ existing }: { existing: TripRequest | null }) {
     return [...seen.values()].slice(0, 6);
   }, [mine.data]);
 
-  const ready = pickup && drop && startAt && Number(passengers) >= 1 && purpose.trim().length >= 3;
+  const startAt = date && time ? `${date}T${time}` : '';
+  const returnAt = roundTrip && backTime ? `${backDate || date}T${backTime}` : '';
+  const timeError =
+    startAt && startAt !== start && startAt < openedAt ? 'This time has already passed' : null;
+  const returnError =
+    startAt && returnAt && returnAt <= startAt ? 'Return must be after the pickup' : null;
+  const samePlace = pickup && drop && pickup.address === drop.address;
+
+  // Named in the order of the form, so the hint always points at the next field.
+  const missing = [
+    !pickup && 'a pickup',
+    !drop && 'a drop',
+    !time && 'a time',
+    roundTrip && !backTime && 'a return time',
+    purpose.trim().length < 3 && 'a purpose',
+  ].filter((m): m is string => !!m);
+  const ready = missing.length === 0 && !timeError && !returnError && !samePlace;
+  const selfApproves = hasRole(me, 'hod');
 
   async function save(e: FormEvent, submit: boolean) {
     e.preventDefault();
-    if (!ready) return;
+    if (!ready || busy) return;
     setBusy(true);
     setError(null);
     const body: CreateRequest = {
@@ -59,7 +122,7 @@ function RequestForm({ existing }: { existing: TripRequest | null }) {
       drop: drop!,
       startAt: fromLocalInput(startAt),
       returnAt: returnAt ? fromLocalInput(returnAt) : null,
-      passengers: Number(passengers),
+      passengers,
       purpose: purpose.trim(),
       notes: notes.trim() || null,
     };
@@ -69,88 +132,216 @@ function RequestForm({ existing }: { existing: TripRequest | null }) {
         : await post<TripRequest>('/requests', { ...body, submit });
       await qc.invalidateQueries({ queryKey: ['requests'] });
       qc.setQueryData(['request', saved.id], saved);
-      void navigate(`/requests/${saved.id}`);
+      toast(existing ? 'Changes saved' : submit ? 'Submitted for approval' : 'Draft saved');
+      void navigate(`/requests/${saved.id}`, { replace: true });
     } catch (err) {
       setError(err);
       setBusy(false);
     }
   }
 
+  const dayOptions = ['Today', 'Tomorrow'];
+  const dayValue = date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : '';
+  const group = 'space-y-5 border-t border-line pt-6 first:border-t-0 first:pt-0';
+
   return (
-    <>
+    <div className="mx-auto max-w-2xl">
       <PageHeader
-        title={existing ? `Edit ${existing.code}` : 'New vehicle request'}
+        title={existing ? `Edit ${existing.code}` : 'Request a vehicle'}
         description={
           existing
-            ? 'Changes go to your HOD with the request.'
-            : 'Your HOD approves it, then transport assigns a vehicle.'
+            ? 'Changes go to your HODs with the request.'
+            : selfApproves
+              ? 'Your own requests go straight to the transport desk.'
+              : 'An HOD approves it, then the transport desk books a vehicle.'
         }
       />
       <form
         onSubmit={(e) => void save(e, true)}
-        className="max-w-2xl space-y-6 rounded-xl border border-sand-200 bg-white p-6"
+        className="space-y-6 rounded-lg border border-line bg-surface p-5 sm:p-7"
       >
-        <div className="grid gap-6 md:grid-cols-2">
-          <PlaceInput label="Pickup" value={pickup} onChange={setPickup} recent={recent} />
-          <PlaceInput label="Drop" value={drop} onChange={setDrop} recent={recent} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <TextField
-            label="Pickup time"
-            type="datetime-local"
-            value={startAt}
-            onChange={(e) => setStartAt(e.target.value)}
-            required
+        <section aria-label="Where" className={group}>
+          <PlaceInput
+            key={`pickup-${swaps}`}
+            label="Pickup"
+            value={pickup}
+            onChange={setPickup}
+            recent={recent}
           />
-          <TextField
-            label="Return time"
-            type="datetime-local"
-            value={returnAt}
-            onChange={(e) => setReturnAt(e.target.value)}
-            hint="Optional"
-          />
-          <TextField
-            label="People"
-            type="number"
-            min={1}
-            max={60}
-            value={passengers}
-            onChange={(e) => setPassengers(e.target.value)}
-            required
-          />
-        </div>
-        <TextField
-          label="Purpose"
-          value={purpose}
-          onChange={(e) => setPurpose(e.target.value)}
-          placeholder="Client meeting, airport drop…"
-          required
-        />
-        <TextField
-          label="Notes for transport"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          hint="Optional: luggage, accessibility, contact on site"
-        />
-        <ErrorBanner error={error} />
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" onClick={() => void navigate(-1)}>
-            Cancel
-          </Button>
-          {!existing && (
-            <Button
-              variant="secondary"
-              disabled={busy || !ready}
-              onClick={(e) => void save(e, false)}
-            >
-              Save draft
-            </Button>
+          <div className="relative">
+            <PlaceInput
+              key={`drop-${swaps}`}
+              label="Drop"
+              value={drop}
+              onChange={setDrop}
+              recent={recent}
+            />
+            {pickup && drop && (
+              <Button
+                variant="quiet"
+                className="absolute -top-2.5 right-0"
+                onClick={() => {
+                  setPickup(drop);
+                  setDrop(pickup);
+                  setSwaps(swaps + 1);
+                }}
+              >
+                <ArrowDownUp aria-hidden size={16} />
+                Swap
+              </Button>
+            )}
+          </div>
+          {samePlace && <p className="text-xs text-bad">Pickup and drop are the same place</p>}
+        </section>
+
+        <section aria-label="When" className={group}>
+          <div className="space-y-1.5">
+            <span className="block font-semibold">Day</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Suggestions
+                label="Day"
+                options={dayOptions}
+                value={dayValue}
+                onPick={(d) => setDate(d === 'Today' ? today : tomorrow)}
+              />
+              <Input
+                type="date"
+                aria-label="Another day"
+                className="!w-auto"
+                min={existing ? undefined : today}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <TextField
+              label="Pickup time"
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              error={timeError}
+              required
+            />
+            <div className="space-y-1.5">
+              <span className="block font-semibold">Coming back?</span>
+              <Suggestions
+                label="Coming back?"
+                options={['One way', 'Round trip']}
+                value={roundTrip ? 'Round trip' : 'One way'}
+                onPick={(v) => setRoundTrip(v === 'Round trip')}
+              />
+            </div>
+          </div>
+          {roundTrip && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              <TextField
+                label="Return time"
+                type="time"
+                value={backTime}
+                onChange={(e) => setBackTime(e.target.value)}
+                error={returnError}
+                hint="The vehicle stays booked until then"
+                required
+              />
+              <TextField
+                label="Return day"
+                type="date"
+                min={date}
+                value={backDate || date}
+                onChange={(e) => setBackDate(e.target.value)}
+              />
+            </div>
           )}
-          <Button type="submit" disabled={busy || !ready}>
-            {busy ? 'Saving…' : existing ? 'Save changes' : 'Submit for approval'}
-          </Button>
+        </section>
+
+        <section aria-label="Who and why" className={group}>
+          <Field label="People travelling" htmlFor={`${ids}-people`}>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label="One less"
+                disabled={passengers <= 1}
+                onClick={() => setPassengers(passengers - 1)}
+              >
+                <Minus aria-hidden size={18} />
+              </Button>
+              <Input
+                id={`${ids}-people`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={MAX_PEOPLE}
+                className="!w-20 text-center text-base font-bold"
+                value={passengers}
+                onChange={(e) =>
+                  setPassengers(Math.min(MAX_PEOPLE, Math.max(1, Number(e.target.value) || 1)))
+                }
+              />
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label="One more"
+                disabled={passengers >= MAX_PEOPLE}
+                onClick={() => setPassengers(passengers + 1)}
+              >
+                <Plus aria-hidden size={18} />
+              </Button>
+            </div>
+          </Field>
+          <div className="space-y-2">
+            <TextField
+              label="Purpose"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
+              placeholder="What is the trip for?"
+              required
+            />
+            <Suggestions
+              label="Common purposes"
+              options={PURPOSES}
+              value={purpose}
+              onPick={setPurpose}
+            />
+          </div>
+          <TextField
+            label="Notes for transport (optional)"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            hint="Luggage, accessibility, who to call on site"
+          />
+        </section>
+
+        <ErrorBanner error={error} />
+        <div className="border-t border-line pt-5">
+          <p className="mb-3 text-fg-2" aria-live="polite">
+            {ready
+              ? `Pickup ${formatDay(fromLocalInput(startAt))} at ${time}${returnAt ? `, back by ${backTime}` : ', one way'}.`
+              : missing.length > 0
+                ? `Still needs ${missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]}.`
+                : 'Fix the times or places marked above.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="lg" className="grow sm:grow-0" disabled={busy || !ready}>
+              {busy ? 'Saving…' : existing ? 'Save changes' : 'Submit for approval'}
+            </Button>
+            {!existing && (
+              <Button
+                variant="secondary"
+                size="lg"
+                disabled={busy || !ready}
+                onClick={(e) => void save(e, false)}
+              >
+                Save draft
+              </Button>
+            )}
+            <Button variant="quiet" size="lg" onClick={() => void navigate(-1)}>
+              Back
+            </Button>
+          </div>
         </div>
       </form>
-    </>
+    </div>
   );
 }

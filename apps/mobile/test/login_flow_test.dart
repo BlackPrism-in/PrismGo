@@ -78,9 +78,12 @@ void main() {
   ) async {
     await pumpApp(tester, signedIn: me());
     expect(find.text('Hello, Rahul'), findsOneWidget);
-    expect(find.text('API online'), findsOneWidget);
+    // Server status stays out of the way while everything works.
+    expect(find.textContaining('PrismGo is having trouble'), findsNothing);
 
-    await tester.tap(find.byTooltip('Log out'));
+    await tester.tap(find.byTooltip('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log out'));
     await tester.pumpAndSettle();
     expect(find.text('Log in'), findsOneWidget);
   });
@@ -95,9 +98,23 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.widgetWithText(NavigationDestination, 'Requests'),
+      find.widgetWithText(NavigationDestination, 'My trips'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('transport managers can dispatch from the phone', (tester) async {
+    await pumpApp(
+      tester,
+      signedIn: me(roles: const [Role.transportManager], name: 'Tarun'),
+    );
+    expect(
+      find.widgetWithText(NavigationDestination, 'Dispatch'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(NavigationDestination, 'Map'), findsOneWidget);
+    // They don't request vehicles themselves.
+    expect(find.text('Request a vehicle'), findsNothing);
   });
 
   testWidgets('a brand-new number is asked for their name first', (

@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 
 // Siliguri, where the client's fleet runs; maps with markers fit to them instead.
-const SILIGURI: LatLngExpression = [26.7187, 88.4250];
+const SILIGURI: LatLngExpression = [26.7187, 88.425];
 
 /**
  * Map canvas. Uses OpenStreetMap tiles until the Google Maps key is configured;

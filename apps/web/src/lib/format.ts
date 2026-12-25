@@ -1,6 +1,8 @@
 /** "on_trip" → "on trip" for status badges and selects. */
 export const statusLabel = (s: string) => s.replace('_', ' ');
 
+export const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 const IST = 'Asia/Kolkata';
 
 /** "Tue 20 Oct, 9:30 am" in India time. */
@@ -21,6 +23,25 @@ export function formatTime(iso: string): string {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+const dayKey = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: IST });
+
+/** "Today", "Tomorrow", "Yesterday" or "Sat 26 Dec", in India time. */
+export function formatDay(iso: string, now = Date.now()): string {
+  const key = dayKey(new Date(iso));
+  const at = (offset: number) => dayKey(new Date(now + offset * 24 * 60 * 60 * 1000));
+  if (key === at(0)) return 'Today';
+  if (key === at(1)) return 'Tomorrow';
+  if (key === at(-1)) return 'Yesterday';
+  return new Date(iso)
+    .toLocaleDateString('en-IN', {
+      timeZone: IST,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    })
+    .replace(',', '');
 }
 
 /** "5 min ago", "2 h ago", else a date. */

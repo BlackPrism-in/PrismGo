@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prismgo/app/theme.dart';
 import 'package:prismgo/features/approvals/approvals_screen.dart';
+import 'package:prismgo/features/dispatch/assign_screen.dart';
 import 'package:prismgo/features/notifications/notifications_screen.dart';
 import 'package:prismgo/features/requests/request_detail_screen.dart';
 import 'package:prismgo/features/requests/place_field.dart';
@@ -10,6 +12,8 @@ import 'package:prismgo/features/requests/request_form_screen.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
 import 'fakes.dart';
+
+void _ignore(Page<Object?> _) {}
 
 Future<void> pump(
   WidgetTester tester,
@@ -43,11 +47,122 @@ void main() {
     expect(find.text('Waiting for you (1)'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Approve'));
     await tester.pumpAndSettle();
+
+    // One tap, no dialog.
+    expect(fake.calls, ['approve:r1:']);
+    expect(find.text("Approved Rahul Requester's trip"), findsOneWidget);
+  });
+
+  testWidgets('HOD approves with a note from the trip', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4200);
+    addTearDown(tester.view.reset);
+    late FakeActions fake;
+    await pump(
+      tester,
+      const RequestDetailScreen(id: 'r1'),
+      offline(
+        session: FakeSession(me(roles: const [Role.hod])),
+        byId: {
+          'r1': request(actions: const ['approve', 'reject']),
+        },
+        actions: (ref) => fake = FakeActions(ref),
+      ),
+    );
+    await tester.tap(find.text('Approve with a note'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('decision-text')), 'Go ahead');
     await tester.tap(find.widgetWithText(FilledButton, 'Approve').last);
     await tester.pumpAndSettle();
-
     expect(fake.calls, ['approve:r1:Go ahead']);
+  });
+
+  group('assigning', () {
+    final conflict = ConflictDto(
+      requestCode: 'PG-0999',
+      requestId: 'other',
+      from: DateTime.now(),
+      to: DateTime.now(),
+    );
+    final availability = AvailabilityDto(
+      vehicles: [
+        AvailableVehicleDto(
+          id: 'busy',
+          regNo: 'WB73A0001',
+          type: 'Sedan',
+          seats: 4,
+          available: false,
+          fits: true,
+          conflict: conflict,
+        ),
+        AvailableVehicleDto(
+          id: 'free',
+          regNo: 'WB74B0002',
+          type: 'SUV',
+          seats: 7,
+          available: true,
+          fits: true,
+        ),
+      ],
+      drivers: [
+        AvailableDriverDto(
+          id: 'd1',
+          name: 'Bikash Roy',
+          phone: '+919000000103',
+          available: true,
+        ),
+        AvailableDriverDto(
+          id: 'd2',
+          name: 'Dipak Sarkar',
+          phone: '+919000000104',
+          available: true,
+          defaultVehicleId: 'free',
+        ),
+      ],
+    );
+
+    testWidgets('busy vehicles are locked; the usual driver is filled in', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 3600);
+      addTearDown(tester.view.reset);
+      late FakeActions fake;
+      await pump(
+        tester,
+        const Navigator(
+          onDidRemovePage: _ignore,
+          pages: [
+            MaterialPage(child: SizedBox()),
+            MaterialPage(child: AssignScreen(id: 'r1')),
+          ],
+        ),
+        offline(
+          session: FakeSession(me(roles: const [Role.transportManager])),
+          byId: {
+            'r1': request(
+              status: RequestStatus.approved,
+              actions: const ['assign'],
+            ),
+          },
+          availability: availability,
+          actions: (ref) => fake = FakeActions(ref),
+        ),
+      );
+
+      // The button says what is still missing.
+      FilledButton book([String label = 'Book this vehicle']) =>
+          tester.widget<FilledButton>(find.widgetWithText(FilledButton, label));
+      expect(find.text('On PG-0999'), findsOneWidget);
+      await tester.tap(find.text('WB 73 A 0001'));
+      await tester.pump();
+      expect(book('Choose a vehicle').onPressed, isNull);
+
+      await tester.tap(find.text('WB 74 B 0002'));
+      await tester.pump();
+      expect(find.text('Usually drives this'), findsOneWidget);
+      book().onPressed!();
+      await tester.pump();
+      expect(fake.calls, ['assign:r1:free:d2']);
+    });
   });
 
   testWidgets('declining needs a reason', (tester) async {
@@ -82,6 +197,8 @@ void main() {
   testWidgets('detail shows only allowed actions and the driver card', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1200, 4200);
+    addTearDown(tester.view.reset);
     final assigned = request(
       status: RequestStatus.assigned,
       actions: const ['cancel'],
@@ -93,13 +210,33 @@ void main() {
       offline(session: FakeSession(me()), byId: {'r1': assigned}),
     );
 
-    expect(find.text('Vehicle assigned'), findsOneWidget);
-    expect(find.text('KA01AB1001'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Progress: Vehicle booked')),
+      findsOneWidget,
+    );
+    // Spaced the way it is painted on the plate.
+    expect(find.text('KA 01 AB 1001'), findsOneWidget);
     expect(find.text('Suresh Kumar'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Call'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Call'), findsOneWidget);
     expect(find.text('Cancel trip'), findsOneWidget);
     expect(find.text('Approve'), findsNothing);
     expect(find.text('Edit'), findsNothing);
+  });
+
+  testWidgets('a finger on the trip map scrolls the page', (tester) async {
+    await pump(
+      tester,
+      const RequestDetailScreen(id: 'r1'),
+      offline(
+        session: FakeSession(me()),
+        byId: {'r1': request(status: RequestStatus.assigned, trip: trip())},
+      ),
+    );
+    final map = find.byType(FlutterMap);
+    final before = tester.getTopLeft(map).dy;
+    await tester.drag(map, const Offset(0, -120), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(map).dy, lessThan(before - 80));
   });
 
   testWidgets(
@@ -142,7 +279,7 @@ void main() {
       expect(searched, ['Hill Cart']);
       expect(find.text('Choose an address from the list'), findsOneWidget);
 
-      await tester.tap(find.text('Hill Cart Road, Siliguri, West Bengal'));
+      await tester.tap(find.text('Hill Cart Road'));
       await tester.pump();
       expect(find.text('Choose an address from the list'), findsNothing);
       expect(find.byIcon(Icons.check_circle), findsOneWidget);

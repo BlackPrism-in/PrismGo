@@ -1,10 +1,12 @@
 import L from 'leaflet';
+import { plateText } from '../../lib/trip';
 
+// Street tiles look the same in both themes apart from a filter, so markers are fixed colours.
 const CORAL = '#fc6b3f';
 const MINT = '#84f2d6';
-const INK = '#262525';
-const SAND = '#a89d88';
-const CREAM = '#fff6da';
+const INK = '#1d2623';
+const GREY = '#a7b3ae';
+const SIGN = '#0b5f4b';
 
 export type VehicleState = 'on_trip' | 'idle' | 'stale';
 
@@ -14,13 +16,13 @@ export function vehicleIcon(
   heading: number | null | undefined,
   label?: string,
 ) {
-  const fill = state === 'on_trip' ? CORAL : state === 'idle' ? MINT : SAND;
+  const fill = state === 'on_trip' ? CORAL : state === 'idle' ? MINT : GREY;
   const arrow =
     heading != null && state !== 'stale'
       ? `<svg width="12" height="12" viewBox="0 0 12 12" style="transform:rotate(${heading}deg)"><path d="M6 1 L10 10 L6 8 L2 10 Z" fill="${INK}"/></svg>`
       : '';
   const tag = label
-    ? `<span style="position:absolute;top:30px;left:50%;transform:translateX(-50%);white-space:nowrap;background:${INK};color:${CREAM};font:600 11px/1.6 ui-monospace,monospace;padding:0 6px;border-radius:6px">${label}</span>`
+    ? `<span style="position:absolute;top:30px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff;color:${INK};border:1px solid ${INK};border-left:4px solid #1d4f9e;font:700 11px/1.6 'Overpass Variable',system-ui,sans-serif;letter-spacing:.03em;padding:1px 5px 0;border-radius:3px">${plateText(label)}</span>`
     : '';
   return L.divIcon({
     className: '',
@@ -33,8 +35,8 @@ export function vehicleIcon(
 
 /** Pickup (P) / drop (D) pin. */
 export function stopIcon(kind: 'pickup' | 'drop') {
-  const bg = kind === 'pickup' ? INK : CORAL;
-  const fg = kind === 'pickup' ? CREAM : INK;
+  const bg = kind === 'pickup' ? '#fff' : SIGN;
+  const fg = kind === 'pickup' ? SIGN : '#fff';
   return L.divIcon({
     className: '',
     iconSize: [26, 34],
@@ -44,4 +46,4 @@ export function stopIcon(kind: 'pickup' | 'drop') {
   });
 }
 
-export const routeColors = { driven: CORAL, planned: SAND };
+export const routeColors = { driven: SIGN, planned: '#5d6b65' };

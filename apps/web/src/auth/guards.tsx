@@ -7,19 +7,13 @@ import { ProfileSetup } from '../pages/ProfileSetup';
 import { hasRole, needsProfile, useAuth } from './auth-context';
 
 export function FullPageSpinner() {
-  return (
-    <div className="flex min-h-screen items-center justify-center text-sm text-sand-500">
-      Loading…
-    </div>
-  );
+  return <div className="flex min-h-dvh items-center justify-center text-fg-3">Loading…</div>;
 }
 
 export function Unreachable({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
-      <p className="text-sm text-sand-600">
-        Can't reach PrismGo right now. You're still signed in.
-      </p>
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+      <p className="text-fg-2">Can't reach PrismGo right now. You're still signed in.</p>
       <Button onClick={onRetry}>Try again</Button>
     </div>
   );

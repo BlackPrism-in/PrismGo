@@ -1,48 +1,54 @@
-import { Link } from 'react-router';
-import { RequestList } from '../../components/RequestList';
-import { PageHeader } from '../../components/ui';
+import { TripList } from '../../components/TripList';
+import { ButtonLink, ErrorBanner, PageHeader, SectionTitle } from '../../components/ui';
 import { useRequests } from '../../lib/queries';
-
-const ACTIVE = new Set(['draft', 'pending_approval', 'approved', 'assigned', 'in_progress']);
+import { sortTrips } from '../../lib/trip';
 
 export function RequestsPage() {
   const { data, error } = useRequests('scope=mine');
-  // Upcoming soonest first; past newest first (the API order).
-  const active = data
-    ?.filter((r) => ACTIVE.has(r.status))
-    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
-  const past = data?.filter((r) => !ACTIVE.has(r.status));
+  const groups = data && sortTrips(data);
 
   return (
     <>
       <PageHeader
-        title="My requests"
-        description="Vehicle requests you have raised."
+        title="My trips"
         action={
-          <Link
-            to="/requests/new"
-            className="rounded-lg bg-coral-500 px-4 py-2 text-sm font-medium text-ink hover:bg-coral-600"
-          >
-            New request
-          </Link>
+          <ButtonLink to="/requests/new" className="md:hidden">
+            Request a vehicle
+          </ButtonLink>
         }
       />
-      {error && (
-        <p role="alert" className="text-sm text-red-700">
-          {(error as Error).message}
-        </p>
+      <ErrorBanner error={error} />
+      {!error && (
+        <section>
+          <SectionTitle>Coming up</SectionTitle>
+          <TripList
+            trips={groups?.upcoming}
+            empty="Nothing booked."
+            emptyAction={<ButtonLink to="/requests/new">Request a vehicle</ButtonLink>}
+          />
+        </section>
       )}
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-sand-600">Upcoming and in progress</h2>
-        <RequestList
-          requests={active}
-          empty="No upcoming trips. Raise a request to book a vehicle."
-        />
-      </section>
-      {past && past.length > 0 && (
-        <section className="mt-8 space-y-3">
-          <h2 className="text-sm font-semibold text-sand-600">Past</h2>
-          <RequestList requests={past} empty="" />
+      {!!groups?.lapsed.length && (
+        <section className="mt-10">
+          <SectionTitle>Didn't run</SectionTitle>
+          <p className="-mt-2 mb-3 text-fg-2">
+            The pickup time passed before these started. Open one to cancel it.
+          </p>
+          <TripList trips={groups.lapsed} showStatus={false} empty="" />
+        </section>
+      )}
+      {!!groups?.past.length && (
+        <section className="mt-10">
+          <SectionTitle>Past</SectionTitle>
+          <TripList
+            trips={groups.past}
+            empty=""
+            extra={(r) => (
+              <ButtonLink variant="quiet" to={`/requests/new?again=${r.id}`}>
+                Request again
+              </ButtonLink>
+            )}
+          />
         </section>
       )}
     </>

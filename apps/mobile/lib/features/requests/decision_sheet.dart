@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
+import '../../app/theme.dart';
 import '../../core/api.dart';
+import '../../shared/trip.dart';
+import '../../shared/widgets.dart';
 import 'requests_providers.dart';
 
 enum Decision { approve, reject, cancel }
@@ -45,25 +48,29 @@ class _DecisionSheetState extends ConsumerState<_DecisionSheet> {
     super.dispose();
   }
 
-  (String title, String label, String button, bool required) get _copy =>
+  (String title, String label, String button, List<String> quick) get _copy =>
       switch (widget.decision) {
         Decision.approve => (
-          'Approve ${widget.request.code}',
+          'Approve with a note',
           'Comment (optional)',
           'Approve',
-          false,
+          const <String>[],
         ),
         Decision.reject => (
-          'Decline ${widget.request.code}',
+          'Decline this trip',
           'Reason (the requester sees this)',
           'Decline',
-          true,
+          const [
+            'Please share a vehicle',
+            'Choose another time',
+            'Not for office work',
+          ],
         ),
         Decision.cancel => (
-          'Cancel ${widget.request.code}',
+          'Cancel this trip',
           'Reason (optional)',
           'Cancel trip',
-          false,
+          const ['Plans changed', 'Meeting moved', 'Found another way'],
         ),
       };
 
@@ -83,6 +90,7 @@ class _DecisionSheetState extends ConsumerState<_DecisionSheet> {
       };
       if (mounted) Navigator.of(context).pop(updated);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = errorMessage(e);
         _busy = false;
@@ -92,7 +100,8 @@ class _DecisionSheetState extends ConsumerState<_DecisionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final (title, label, button, required) = _copy;
+    final (title, label, button, quick) = _copy;
+    final required = widget.decision == Decision.reject;
     final destructive = widget.decision != Decision.approve;
     final canSubmit = !_busy && (!required || _text.text.trim().length >= 3);
     final r = widget.request;
@@ -102,43 +111,61 @@ class _DecisionSheetState extends ConsumerState<_DecisionSheet> {
         20,
         0,
         20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
+        20 +
+            MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.paddingOf(context).bottom,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text('${r.requester.name} · ${r.pickup.address} → ${r.drop.address}'),
-          const SizedBox(height: 16),
-          TextField(
-            key: const Key('decision-text'),
-            controller: _text,
-            autofocus: true,
-            maxLines: 2,
-            decoration: InputDecoration(labelText: label),
-            onChanged: (_) => setState(() {}),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 4),
             Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              '${r.requester.name}, ${routeTitle(r)} (${r.code})',
+              style: TextStyle(color: context.tokens.fg2),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('decision-text'),
+              controller: _text,
+              // With suggestions on offer, let people see them before the keyboard.
+              autofocus: quick.isEmpty,
+              maxLines: 2,
+              minLines: 1,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(labelText: label),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (quick.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ChoiceRow(
+                options: quick,
+                selected: _text.text.trim(),
+                onSelected: (v) => setState(() => _text.text = v),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              style: destructive
+                  ? FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                      foregroundColor: Theme.of(context).colorScheme.onError,
+                    )
+                  : null,
+              onPressed: canSubmit ? _submit : null,
+              child: Text(_busy ? 'Saving…' : button),
             ),
           ],
-          const SizedBox(height: 16),
-          FilledButton(
-            style: destructive
-                ? FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.error,
-                    foregroundColor: Theme.of(context).colorScheme.onError,
-                  )
-                : null,
-            onPressed: canSubmit ? _submit : null,
-            child: Text(_busy ? 'Saving…' : button),
-          ),
-        ],
+        ),
       ),
     );
   }

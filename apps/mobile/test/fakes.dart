@@ -24,6 +24,7 @@ RequestDto request({
   RequestStatus status = RequestStatus.pendingApproval,
   List<String> actions = const ['edit', 'cancel'],
   TripSummaryDto? trip,
+  DateTime? startAt,
 }) => RequestDto(
   id: id,
   code: 'PG-1001',
@@ -35,7 +36,8 @@ RequestDto request({
   ),
   pickup: LocationDto(address: 'MG Road Office', lat: 12.97, lng: 77.6),
   drop: LocationDto(address: 'Bengaluru Airport', lat: 13.2, lng: 77.7),
-  startAt: DateTime.utc(2026, 10, 16, 4, 30),
+  // Tomorrow by default, so tests don't turn into past trips as time goes by.
+  startAt: startAt ?? DateTime.now().add(const Duration(days: 1)),
   passengers: 2,
   purpose: 'Client visit',
   trip: trip,
@@ -63,8 +65,8 @@ TripSummaryDto trip() => TripSummaryDto(
     seats: 4,
   ),
   driver: PersonDto(id: 'dr1', name: 'Suresh Kumar', phone: '+919000000101'),
-  scheduledStart: DateTime.utc(2026, 10, 16, 4, 30),
-  scheduledEnd: DateTime.utc(2026, 10, 16, 6, 30),
+  scheduledStart: DateTime.now().add(const Duration(days: 1)),
+  scheduledEnd: DateTime.now().add(const Duration(days: 1, hours: 2)),
 );
 
 /// In-memory session: no network, no secure storage.
@@ -115,6 +117,26 @@ class FakeActions extends RequestActions {
   }
 
   @override
+  Future<RequestDto> assign(
+    String id,
+    String vehicleId,
+    String driverId,
+  ) async {
+    calls.add('assign:$id:$vehicleId:$driverId');
+    return request(id: id, status: RequestStatus.assigned, trip: trip());
+  }
+
+  @override
+  Future<RequestDto> reassign(
+    String tripId, {
+    String? vehicleId,
+    String? driverId,
+  }) async {
+    calls.add('reassign:$tripId:$vehicleId:$driverId');
+    return request(status: RequestStatus.assigned, trip: trip());
+  }
+
+  @override
   Future<RequestDto> cancel(String id, String? reason) async {
     calls.add('cancel:$id:${reason ?? ''}');
     return request(id: id, status: RequestStatus.cancelled, actions: const []);
@@ -128,6 +150,7 @@ List<Override> offline({
   List<RequestDto> pending = const [],
   Map<String, RequestDto> byId = const {},
   List<NotificationDto> notifications = const [],
+  AvailabilityDto? availability,
   FakeActions Function(Ref ref)? actions,
 }) => [
   sessionControllerProvider.overrideWith(() => session),
@@ -137,6 +160,8 @@ List<Override> offline({
     (ref, q) async => q.scope == RequestScope.mine ? mine : pending,
   ),
   requestProvider.overrideWith((ref, id) async => byId[id] ?? request(id: id)),
+  if (availability != null)
+    availabilityProvider.overrideWith((ref, q) async => availability),
   notificationsProvider.overrideWith((ref) async => notifications),
   tripTrackProvider.overrideWith((ref, id) async => track()),
   if (actions != null) requestActionsProvider.overrideWith(actions),

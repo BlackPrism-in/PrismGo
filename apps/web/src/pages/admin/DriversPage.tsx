@@ -1,5 +1,7 @@
 import { DRIVER_STATUSES, formatIndianMobile, type DriverStatus } from '@prismgo/shared';
 import { useState, type FormEvent } from 'react';
+import { Plate } from '../../components/Plate';
+import { toast } from '../../lib/toast';
 import {
   Badge,
   Button,
@@ -10,24 +12,28 @@ import {
   Field,
   Modal,
   PageHeader,
+  rowButtonClass,
+  rowClass,
   Select,
+  Skeleton,
   TextField,
+  wideCell,
 } from '../../components/ui';
 import { useDrivers, useSave, useVehicles } from '../../lib/queries';
 import type { Driver, UpdateDriver } from '../../lib/types';
-import { statusLabel } from '../../lib/format';
+import { sentence, statusLabel } from '../../lib/format';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Licence expiry badge: red when expired, amber within 30 days. */
 export function LicenceExpiry({ date, today }: { date: string | null; today: Date }) {
-  if (!date) return <span className="text-sand-400">—</span>;
+  if (!date) return <span className="text-wait">Not recorded</span>;
   const days = Math.floor((Date.parse(date) - today.getTime()) / DAY_MS);
-  if (days < 0) return <Badge tone="red">Expired {date}</Badge>;
+  if (days < 0) return <Badge tone="bad">Expired {date}</Badge>;
   if (days <= 30)
     return (
-      <Badge tone="amber">
-        {date} · {days}d left
+      <Badge tone="wait">
+        {date}, {days}d left
       </Badge>
     );
   return <span>{date}</span>;
@@ -42,43 +48,59 @@ export function DriversPage() {
     <>
       <PageHeader
         title="Drivers"
-        description="Drivers don't log in. They get trip details on WhatsApp."
+        description="Drivers don't need the app. Each trip reaches them on WhatsApp."
         action={<Button onClick={() => setEditing('new')}>Add driver</Button>}
       />
       <ErrorBanner error={error} />
-      <DataTable head={['Name', 'Phone', 'Licence', 'Licence expiry', 'Usual vehicle', 'Status']}>
-        {isLoading ? (
-          <EmptyRow colSpan={6}>Loading…</EmptyRow>
-        ) : !data?.length ? (
-          <EmptyRow colSpan={6}>No drivers yet.</EmptyRow>
-        ) : (
-          data.map((d) => (
-            <tr
-              key={d.id}
-              className="cursor-pointer hover:bg-sand-50"
-              onClick={() => setEditing(d)}
-            >
-              <td className={`${cellClass} font-medium`}>{d.name}</td>
-              <td className={`${cellClass} text-sand-600`}>{formatIndianMobile(d.phone)}</td>
-              <td className={`${cellClass} font-mono text-xs`}>{d.licenceNo}</td>
-              <td className={cellClass}>
-                <LicenceExpiry date={d.licenceExpiry ?? null} today={today} />
-              </td>
-              <td className={`${cellClass} font-mono text-xs`}>{d.defaultVehicle?.regNo ?? '—'}</td>
-              <td className={cellClass}>
-                <Badge
-                  tone={
-                    d.status === 'active' ? 'green' : d.status === 'on_leave' ? 'amber' : 'slate'
-                  }
-                >
-                  {statusLabel(d.status)}
-                </Badge>
-              </td>
-            </tr>
-          ))
-        )}
-      </DataTable>
+      {isLoading ? (
+        <Skeleton rows={5} className="h-12" />
+      ) : (
+        <DataTable
+          head={[
+            'Name',
+            'Mobile',
+            { wide: 'Licence' },
+            { wide: 'Licence expiry' },
+            { wide: 'Usual vehicle' },
+            'Status',
+          ]}
+        >
+          {!data?.length ? (
+            <EmptyRow colSpan={6}>
+              No drivers yet. Add one with their WhatsApp number to start assigning trips.
+            </EmptyRow>
+          ) : (
+            data.map((d) => (
+              <tr key={d.id} className={rowClass}>
+                <td className={cellClass}>
+                  <button type="button" className={rowButtonClass} onClick={() => setEditing(d)}>
+                    {d.name}
+                  </button>
+                </td>
+                <td className={`${cellClass} text-fg-2`}>{formatIndianMobile(d.phone)}</td>
+                <td className={wideCell}>{d.licenceNo}</td>
+                <td className={wideCell}>
+                  <LicenceExpiry date={d.licenceExpiry ?? null} today={today} />
+                </td>
+                <td className={wideCell}>
+                  {d.defaultVehicle ? <Plate regNo={d.defaultVehicle.regNo} size="sm" /> : '–'}
+                </td>
+                <td className={cellClass}>
+                  <Badge
+                    tone={
+                      d.status === 'active' ? 'route' : d.status === 'on_leave' ? 'wait' : 'plain'
+                    }
+                  >
+                    {sentence(statusLabel(d.status))}
+                  </Badge>
+                </td>
+              </tr>
+            ))
+          )}
+        </DataTable>
+      )}
       <Modal
+        kind="sheet"
         open={editing !== null}
         title={editing === 'new' ? 'Add driver' : 'Edit driver'}
         onClose={() => setEditing(null)}
@@ -111,7 +133,15 @@ function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => v
       defaultVehicleId: defaultVehicleId || null,
       ...(driver ? { status } : {}),
     };
-    save.mutate({ id: driver?.id, body }, { onSuccess: onDone });
+    save.mutate(
+      { id: driver?.id, body },
+      {
+        onSuccess: () => {
+          toast(driver ? `Saved ${name}` : `Added ${name}`);
+          onDone();
+        },
+      },
+    );
   }
 
   return (
@@ -153,7 +183,7 @@ function DriverForm({ driver, onDone }: { driver: Driver | null; onDone: () => v
             <Select value={status} onChange={(e) => setStatus(e.target.value as DriverStatus)}>
               {DRIVER_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {statusLabel(s)}
+                  {sentence(statusLabel(s))}
                 </option>
               ))}
             </Select>

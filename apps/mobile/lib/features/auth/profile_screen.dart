@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme.dart';
 import '../../core/api.dart';
+import '../../shared/widgets.dart';
 import 'session_controller.dart';
+import 'sign_scaffold.dart';
 
 /// Shown once after a new number's first login.
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -52,76 +55,50 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Welcome to PrismGo'),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                ref.read(sessionControllerProvider.notifier).logout(),
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Tell us your name to get started.',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 24),
-                  TextField(
-                    key: const Key('profile-name'),
-                    controller: _name,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.words,
-                    autofillHints: const [AutofillHints.name],
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Full name',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(
-                      labelText: 'Work email (optional)',
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _save(),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    key: const Key('profile-save'),
-                    onPressed: _busy ? null : _save,
-                    child: Text(_busy ? 'Saving…' : 'Continue'),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+    return SignScaffold(
+      headline: 'Welcome to PrismGo',
+      children: [
+        Text('What should we call you?', style: context.text.headlineSmall),
+        Text(
+          'HODs and drivers see this name on your trips.',
+          style: TextStyle(color: context.tokens.fg2),
         ),
-      ),
+        const SizedBox(height: 20),
+        TextField(
+          key: const Key('profile-name'),
+          controller: _name,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          autofillHints: const [AutofillHints.name],
+          textInputAction: TextInputAction.next,
+          decoration: const InputDecoration(labelText: 'Full name'),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(labelText: 'Work email (optional)'),
+          onSubmitted: (_) => _save(),
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          key: const Key('profile-save'),
+          onPressed: _busy ? null : _save,
+          child: Text(_busy ? 'Saving…' : 'Continue'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Notice(_error!, bad: true),
+        ],
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () =>
+              ref.read(sessionControllerProvider.notifier).logout(),
+          child: const Text('Log out'),
+        ),
+      ],
     );
   }
 }

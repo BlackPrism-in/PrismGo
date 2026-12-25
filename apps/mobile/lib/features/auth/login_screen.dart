@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/logo.dart';
 import '../../app/theme.dart';
 import '../../core/api.dart';
 import '../../core/phone.dart';
+import '../../shared/widgets.dart';
 import 'session_controller.dart';
+import 'sign_scaffold.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -88,128 +89,97 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final theme = Theme.of(context);
     final codeStep = _sentTo != null;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Logo(),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Vehicle requests and live tracking',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 40),
-                  if (!codeStep) ...[
-                    Text('Log in', style: theme.textTheme.titleLarge),
-                    const SizedBox(height: 16),
-                    TextField(
-                      key: const Key('phone'),
-                      controller: _phone,
-                      keyboardType: TextInputType.phone,
-                      autofillHints: const [AutofillHints.telephoneNumber],
-                      textInputAction: TextInputAction.send,
-                      decoration: const InputDecoration(
-                        labelText: 'Mobile number',
-                        hintText: '98123 45678',
-                        prefixText: '+91 ',
-                        helperText: "We'll send a 6-digit code on WhatsApp",
-                        border: OutlineInputBorder(),
-                      ),
-                      onSubmitted: (_) => _sendCode(),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: _busy ? null : _sendCode,
-                      child: Text(_busy ? 'Sending…' : 'Send code'),
-                    ),
-                  ] else ...[
-                    Text('Enter code', style: theme.textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    Text(
-                      'A code is on its way to '
-                      '${formatIndianMobile(_sentTo!)} on WhatsApp.',
-                    ),
-                    if (_devCode != null) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Brand.mintLight,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text('Test code: $_devCode'),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    TextField(
-                      key: const Key('code'),
-                      controller: _code,
-                      autofocus: true,
-                      keyboardType: TextInputType.number,
-                      autofillHints: const [AutofillHints.oneTimeCode],
-                      textInputAction: TextInputAction.done,
-                      maxLength: 6,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 24, letterSpacing: 12),
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: '6-digit code',
-                        counterText: '',
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (v) {
-                        setState(() {});
-                        if (v.length == 6) _verify();
-                      },
-                      onSubmitted: (_) => _verify(),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: _busy || _code.text.length != 6
-                          ? null
-                          : _verify,
-                      child: Text(_busy ? 'Checking…' : 'Log in'),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => setState(() {
-                                  _sentTo = null;
-                                  _error = null;
-                                }),
-                          child: const Text('Change number'),
-                        ),
-                        TextButton(
-                          onPressed: _busy ? null : _sendCode,
-                          child: const Text('Resend code'),
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      key: const Key('error'),
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+    return SignScaffold(
+      headline: 'Where are you headed?',
+      children: [
+        if (!codeStep) ...[
+          Text('Log in', style: theme.textTheme.headlineSmall),
+          Text(
+            'New here? Log in the same way to create your account.',
+            style: TextStyle(color: context.tokens.fg2),
           ),
-        ),
-      ),
+          const SizedBox(height: 20),
+          TextField(
+            key: const Key('phone'),
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            textInputAction: TextInputAction.send,
+            decoration: const InputDecoration(
+              labelText: 'Mobile number',
+              hintText: '98123 45678',
+              prefixText: '+91 ',
+              helperText: "We'll send a 6-digit code on WhatsApp",
+            ),
+            onSubmitted: (_) => _sendCode(),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _busy ? null : _sendCode,
+            child: Text(_busy ? 'Sending…' : 'Send code'),
+          ),
+        ] else ...[
+          Text('Enter code', style: theme.textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(
+            'Check WhatsApp on ${formatIndianMobile(_sentTo!)}.',
+            style: TextStyle(color: context.tokens.fg2),
+          ),
+          if (_devCode != null) ...[
+            const SizedBox(height: 12),
+            Notice('Test code: $_devCode'),
+          ],
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('code'),
+            controller: _code,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            textInputAction: TextInputAction.done,
+            maxLength: 6,
+            style: theme.textTheme.headlineSmall?.copyWith(letterSpacing: 10),
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(
+              labelText: '6-digit code',
+              counterText: '',
+            ),
+            onChanged: (v) {
+              setState(() {});
+              if (v.length == 6) _verify();
+            },
+            onSubmitted: (_) => _verify(),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _busy || _code.text.length != 6 ? null : _verify,
+            child: Text(_busy ? 'Checking…' : 'Log in'),
+          ),
+          // Wraps instead of running off the side with large text.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
+                        _sentTo = null;
+                        _error = null;
+                      }),
+                child: const Text('Change number'),
+              ),
+              TextButton(
+                onPressed: _busy ? null : _sendCode,
+                child: const Text('Resend code'),
+              ),
+            ],
+          ),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Notice(_error!, key: const Key('error'), bad: true),
+        ],
+      ],
     );
   }
 }

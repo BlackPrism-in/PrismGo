@@ -1,45 +1,190 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/overpass';
 
 /*
- * PrismGo palette: cream #FFF6DA, mint #84F2D6, coral #FC6B3F, ink #262525.
- * Contrast rules: body text is ink on cream/white. Coral is a fill (buttons, marks)
- * with ink text on it; coral text uses coral-700. Mint is a fill; mint text uses mint-700.
+ * PrismGo design tokens. The full guide is docs/design-system.md; the Flutter app
+ * mirrors these names in apps/mobile/lib/app/theme.dart.
+ *
+ * Colour has jobs, not decoration:
+ *   action (coral)  the one next thing to do. At most one filled coral button per task.
+ *   route  (teal)   where you are and how far along: navigation, links, progress, "free".
+ *   wait   (amber)  someone else has to act, or a date needs care.
+ *   bad    (red)    declined, expired, destructive.
+ *   sign   (green)  the highway-sign surface behind navigation and the public hero.
  */
-@theme {
-  --color-cream: #fff6da;
-  --color-ink: #262525;
+:root {
+  color-scheme: light;
+  --c-canvas: #eef2f0;
+  --c-surface: #ffffff;
+  --c-sunken: #e3e9e6;
+  --c-line: #d2dbd7;
+  --c-line-strong: #7d8c86;
+  --c-fg: #1d2623;
+  --c-fg-2: #47554f;
+  --c-fg-3: #5d6b65;
 
-  /* Warm neutrals from cream to ink (replace slate). 500+ pass 4.5:1 on cream. */
-  --color-sand-50: #fffbee;
-  --color-sand-100: #fff6da;
-  --color-sand-200: #f0e5c6;
-  --color-sand-300: #ddd0ae;
-  --color-sand-400: #a89d88;
-  --color-sand-500: #736a5e;
-  --color-sand-600: #5c554d;
-  --color-sand-700: #423d39;
-  --color-sand-800: #332f2e;
-  --color-sand-900: #262525;
+  --c-action: #fc6b3f;
+  --c-action-hover: #f0592b;
+  --c-on-action: #1f130e;
+  --c-action-soft: #ffe7dd;
+  --c-action-ink: #ab2a03;
 
-  --color-coral-50: #ffede6;
-  --color-coral-100: #ffd9cb;
-  --color-coral-500: #fc6b3f;
-  --color-coral-600: #f05a2c;
-  --color-coral-700: #c93103;
+  --c-route: #0b5f4b;
+  --c-route-soft: #d5f3e9;
+  --c-wait: #7d4a00;
+  --c-wait-soft: #ffeecb;
+  --c-bad: #ad231b;
+  --c-bad-soft: #fde5e2;
 
-  --color-mint-100: #cff9ec;
-  --color-mint-300: #84f2d6;
-  --color-mint-500: #2fd1a8;
-  --color-mint-700: #0e6b55;
-
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --c-sign: #0c4a3b;
+  --c-sign-2: #0a3d31;
+  --c-on-sign: #fff6da;
+  --c-on-sign-2: #b9d9cf;
+  --c-sign-mark: #84f2d6;
 }
 
-body {
-  @apply bg-cream text-ink antialiased;
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --c-canvas: #121917;
+    --c-surface: #1b2421;
+    --c-sunken: #0d1311;
+    --c-line: #2e3a36;
+    --c-line-strong: #72827c;
+    --c-fg: #e8efec;
+    --c-fg-2: #b6c3be;
+    --c-fg-3: #94a39d;
+
+    --c-action-soft: #44251a;
+    --c-action-ink: #ff9c7c;
+
+    --c-route: #84f2d6;
+    --c-route-soft: #17392f;
+    --c-wait: #ffc968;
+    --c-wait-soft: #3b2d12;
+    --c-bad: #ff9f96;
+    --c-bad-soft: #45201c;
+
+    --c-sign: #0d2e26;
+    --c-sign-2: #0a241e;
+  }
 }
 
-/* Native checkboxes, radios and range inputs in the brand colour. */
-input {
-  accent-color: var(--color-coral-500);
+@theme inline {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-sunken: var(--c-sunken);
+  --color-line: var(--c-line);
+  --color-line-strong: var(--c-line-strong);
+  --color-fg: var(--c-fg);
+  --color-fg-2: var(--c-fg-2);
+  --color-fg-3: var(--c-fg-3);
+  --color-action: var(--c-action);
+  --color-action-hover: var(--c-action-hover);
+  --color-on-action: var(--c-on-action);
+  --color-action-soft: var(--c-action-soft);
+  --color-action-ink: var(--c-action-ink);
+  --color-route: var(--c-route);
+  --color-route-soft: var(--c-route-soft);
+  --color-wait: var(--c-wait);
+  --color-wait-soft: var(--c-wait-soft);
+  --color-bad: var(--c-bad);
+  --color-bad-soft: var(--c-bad-soft);
+  --color-sign: var(--c-sign);
+  --color-sign-2: var(--c-sign-2);
+  --color-on-sign: var(--c-on-sign);
+  --color-on-sign-2: var(--c-on-sign-2);
+  --color-sign-mark: var(--c-sign-mark);
+
+  /* Overpass is drawn from US highway-sign lettering. One family, used everywhere. */
+  --font-sans: 'Overpass Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* 15px body, then a 1.25 scale. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.5625rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.9375rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: clamp(2.25rem, 1.4rem + 3.6vw, 3.75rem);
+  --text-3xl--line-height: 1.04;
+
+  /* Controls are tight like a sign plate; panels a little softer. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-sm text-fg antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  input,
+  select {
+    accent-color: var(--c-route);
+  }
+  :focus-visible {
+    outline: 2px solid var(--c-route);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+}
+
+/* Side sheet and dialog: move only to show where they came from. */
+dialog[data-kind='sheet'][open] {
+  animation: sheet-in 180ms ease-out;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (max-width: 639px) {
+  @keyframes sheet-in {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+}
+
+/* Street tiles are drawn for daylight; soften them at night. Markers stay true. */
+@media (prefers-color-scheme: dark) {
+  .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.85);
+  }
+}
+.leaflet-container {
+  font-family: inherit;
+  background: var(--c-sunken);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

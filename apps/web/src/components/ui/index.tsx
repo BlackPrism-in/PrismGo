@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import {
   forwardRef,
   useEffect,
@@ -8,28 +9,43 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
+import { Link, type LinkProps } from 'react-router';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'quiet' | 'danger';
+type Size = 'md' | 'lg' | 'icon';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-coral-500 text-ink hover:bg-coral-600 disabled:bg-coral-500/50 disabled:text-ink/60',
-  secondary: 'border border-sand-300 bg-white text-sand-700 hover:bg-sand-50',
-  ghost: 'text-sand-600 hover:bg-sand-100',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+  primary:
+    'bg-action text-on-action hover:bg-action-hover disabled:bg-sunken disabled:text-fg-3 disabled:hover:bg-sunken',
+  secondary: 'border border-line-strong bg-surface text-fg hover:bg-sunken disabled:text-fg-3',
+  quiet: 'text-route hover:bg-route-soft disabled:text-fg-3',
+  danger: 'border border-bad text-bad bg-surface hover:bg-bad-soft disabled:opacity-60',
 };
+const SIZES: Record<Size, string> = {
+  md: 'min-h-10 px-4 pt-0.5 text-sm',
+  lg: 'min-h-12 px-5 pt-0.5 text-base',
+  icon: 'h-11 w-11 shrink-0',
+};
+const buttonClass = (variant: Variant, size: Size, extra: string) =>
+  `inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors disabled:cursor-not-allowed ${SIZES[size]} ${VARIANTS[variant]} ${extra}`;
 
 export function Button({
   variant = 'primary',
+  size = 'md',
   className = '',
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return (
-    <button
-      type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-500 disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
-      {...props}
-    />
-  );
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
+  return <button type="button" className={buttonClass(variant, size, className)} {...props} />;
+}
+
+/** Looks like a button, goes somewhere. */
+export function ButtonLink({
+  variant = 'primary',
+  size = 'md',
+  className = '',
+  ...props
+}: LinkProps & { variant?: Variant; size?: Size; className?: string }) {
+  return <Link className={buttonClass(variant, size, className)} {...props} />;
 }
 
 export function Field({
@@ -46,22 +62,22 @@ export function Field({
   htmlFor?: string;
 }) {
   return (
-    <div className="space-y-1">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-sand-700">
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="block text-sm font-semibold">
         {label}
       </label>
       {children}
       {error ? (
-        <p className="text-xs text-red-600">{error}</p>
+        <p className="text-xs text-bad">{error}</p>
       ) : hint ? (
-        <p className="text-xs text-sand-500">{hint}</p>
+        <p className="text-xs text-fg-3">{hint}</p>
       ) : null}
     </div>
   );
 }
 
-const inputClass =
-  'block w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-sand-400 focus:border-coral-500 focus:ring-2 focus:ring-coral-100 focus:outline-none disabled:bg-sand-100';
+export const inputClass =
+  'block min-h-11 w-full rounded-md border border-line-strong bg-surface px-3 pt-0.5 text-sm placeholder:text-fg-3 focus:border-route focus:outline-2 focus:outline-offset-0 focus:outline-route disabled:bg-sunken aria-invalid:border-bad';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className = '', ...props }, ref) {
@@ -92,53 +108,88 @@ export function TextField({
   );
 }
 
+/** One-tap answers that fill a field; the field stays editable. */
+export function Suggestions({
+  label,
+  options,
+  value,
+  onPick,
+}: {
+  label: string;
+  options: readonly string[];
+  value: string;
+  onPick: (v: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button
+          key={o}
+          type="button"
+          aria-pressed={value === o}
+          onClick={() => onPick(o)}
+          className={`min-h-9 rounded-md border px-3 pt-0.5 text-sm ${
+            value === o
+              ? 'border-route bg-route-soft font-semibold text-route'
+              : 'border-line bg-surface text-fg-2 hover:border-line-strong'
+          }`}
+        >
+          {o}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ErrorBanner({ error }: { error: unknown }) {
   if (!error) return null;
-  const message = error instanceof Error ? error.message : 'Something went wrong';
+  const message = error instanceof Error ? error.message : 'Something went wrong. Try again.';
   return (
-    <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+    <div role="alert" className="rounded-md bg-bad-soft px-3 py-2.5 text-sm text-bad">
       {message}
     </div>
   );
 }
 
-const BADGE_TONES = {
-  green: 'bg-mint-100 text-mint-700 ring-mint-300',
-  amber: 'bg-amber-50 text-amber-700 ring-amber-200',
-  red: 'bg-red-50 text-red-700 ring-red-200',
-  slate: 'bg-sand-100 text-sand-600 ring-sand-200',
-  blue: 'bg-coral-50 text-coral-700 ring-coral-100',
+const TONES = {
+  route: 'bg-route-soft text-route',
+  wait: 'bg-wait-soft text-wait',
+  bad: 'bg-bad-soft text-bad',
+  action: 'bg-action-soft text-action-ink',
+  plain: 'bg-sunken text-fg-2',
 } as const;
+export type Tone = keyof typeof TONES;
 
-export function Badge({
-  tone = 'slate',
-  children,
-}: {
-  tone?: keyof typeof BADGE_TONES;
-  children: ReactNode;
-}) {
+export function Badge({ tone = 'plain', children }: { tone?: Tone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${BADGE_TONES[tone]}`}
+      className={`inline-flex items-center rounded-sm px-2 pt-1 pb-0.5 text-xs leading-tight font-semibold whitespace-nowrap ${TONES[tone]}`}
     >
       {children}
     </span>
   );
 }
 
-/** Native <dialog> modal: focus trap, Escape to close and backdrop come from the browser. */
+/**
+ * Native <dialog>: focus trap, Escape and backdrop come from the browser.
+ * "dialog" for a short decision; "sheet" slides from the side for a form (from the
+ * bottom on phones), so the list behind it stays in view.
+ */
 export function Modal({
   open,
   title,
   onClose,
   children,
+  kind = 'dialog',
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  kind?: 'dialog' | 'sheet';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -158,23 +209,29 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      data-kind={kind}
       onClose={onClose}
-      aria-labelledby="modal-title"
-      className="m-auto w-full max-w-lg rounded-xl p-0 shadow-xl backdrop:bg-ink/50"
+      onClick={(e) => e.target === ref.current && onClose()}
+      aria-labelledby={titleId}
+      className={`bg-surface p-0 text-fg backdrop:bg-black/50 ${
+        kind === 'sheet'
+          ? 'mt-auto mb-0 max-h-[92dvh] w-full max-w-none rounded-t-lg sm:my-0 sm:mr-0 sm:ml-auto sm:h-dvh sm:max-h-none sm:w-[30rem] sm:rounded-none'
+          : 'm-auto w-[calc(100%-2rem)] max-w-lg rounded-lg'
+      }`}
     >
       {open && (
-        <div className="p-6">
-          <div className="mb-4 flex items-start justify-between">
-            <h2 id="modal-title" className="text-lg font-semibold">
+        <div className="p-5 sm:p-6">
+          <div className="mb-5 flex items-start justify-between gap-4">
+            <h2 id={titleId} className="pt-1 text-lg font-bold">
               {title}
             </h2>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="rounded p-1 text-sand-400 hover:bg-sand-100 hover:text-sand-600"
+              className="-mt-1 -mr-2 flex h-10 w-10 items-center justify-center rounded-md text-fg-3 hover:bg-sunken hover:text-fg"
             >
-              ✕
+              <X aria-hidden size={20} />
             </button>
           </div>
           {children}
@@ -190,16 +247,117 @@ export function PageHeader({
   action,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   action?: ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        {description && <p className="mt-1 text-sm text-sand-600">{description}</p>}
+      <div className="min-w-0">
+        <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
+        {description && <p className="mt-1 max-w-prose text-fg-2">{description}</p>}
       </div>
       {action}
+    </div>
+  );
+}
+
+export function SectionTitle({ children, count }: { children: ReactNode; count?: number }) {
+  return (
+    <h2 className="mb-3 text-base font-bold">
+      {children}
+      {count !== undefined && <span className="ml-2 font-medium text-fg-3">{count}</span>}
+    </h2>
+  );
+}
+
+/** Nothing here: say why, and offer the way forward when there is one. */
+export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-line-strong px-5 py-6 text-fg-2">
+      <p>{children}</p>
+      {action}
+    </div>
+  );
+}
+
+export function Skeleton({ rows = 3, className = 'h-20' }: { rows?: number; className?: string }) {
+  return (
+    <div role="status" aria-label="Loading" className="space-y-2">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className={`animate-pulse rounded-lg bg-sunken ${className}`} />
+      ))}
+    </div>
+  );
+}
+
+/** Tabs that change the view, with live counts. */
+export function Tabs<T extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  label: string;
+  tabs: { id: T; label: string; count?: number }[];
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <div role="tablist" aria-label={label} className="flex w-max min-w-full border-b border-line">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={value === t.id}
+            onClick={() => onChange(t.id)}
+            className={`-mb-px flex min-h-11 items-center gap-2 border-b-[3px] px-3 pt-1 whitespace-nowrap ${
+              value === t.id
+                ? 'border-route font-bold text-fg'
+                : 'border-transparent text-fg-2 hover:text-fg'
+            }`}
+          >
+            {t.label}
+            {t.count !== undefined && (
+              <span className={value === t.id ? 'text-route' : 'text-fg-3'}>{t.count}</span>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Columns marked `wide` (and cells with `wideCell`) are left out on phones. */
+export function DataTable({
+  head,
+  children,
+}: {
+  head: (string | { wide: string })[];
+  children: ReactNode;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+      <table className="min-w-full text-sm">
+        <thead>
+          <tr className="border-b border-line">
+            {head.map((h) => {
+              const label = typeof h === 'string' ? h : h.wide;
+              return (
+                <th
+                  key={label}
+                  scope="col"
+                  className={`px-4 pt-3.5 pb-2.5 text-left text-xs font-semibold whitespace-nowrap text-fg-3 ${typeof h === 'string' ? '' : 'hidden sm:table-cell'}`}
+                >
+                  {label}
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">{children}</tbody>
+      </table>
     </div>
   );
 }
@@ -207,34 +365,16 @@ export function PageHeader({
 export function EmptyRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="px-4 py-10 text-center text-sm text-sand-500">
+      <td colSpan={colSpan} className="px-4 py-10 text-fg-2">
         {children}
       </td>
     </tr>
   );
 }
 
-export function DataTable({ head, children }: { head: string[]; children: ReactNode }) {
-  return (
-    <div className="overflow-x-auto rounded-xl border border-sand-200 bg-white">
-      <table className="min-w-full divide-y divide-sand-200 text-sm">
-        <thead className="bg-sand-50">
-          <tr>
-            {head.map((h) => (
-              <th
-                key={h}
-                scope="col"
-                className="px-4 py-3 text-left text-xs font-semibold tracking-wide text-sand-500 uppercase"
-              >
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-sand-100">{children}</tbody>
-      </table>
-    </div>
-  );
-}
-
 export const cellClass = 'px-4 py-3 whitespace-nowrap';
+export const wideCell = `${cellClass} hidden sm:table-cell`;
+/** The first cell's button makes the whole row clickable and reachable by keyboard. */
+export const rowClass = 'relative hover:bg-sunken';
+export const rowButtonClass =
+  "text-left font-semibold after:absolute after:inset-0 after:content-['']";

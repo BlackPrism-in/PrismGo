@@ -1,8 +1,8 @@
-/** Wordmark: "Prism" in the surrounding text colour, "Go" in coral. */
+/** Wordmark: "Prism" in the surrounding text colour, "Go" in the action colour. */
 export function Logo({ className = '' }: { className?: string }) {
   return (
-    <span className={`font-semibold tracking-tight ${className}`}>
-      Prism<span className="text-coral-500">Go</span>
+    <span className={`font-extrabold tracking-tight ${className}`}>
+      Prism<span className="text-action">Go</span>
     </span>
   );
 }

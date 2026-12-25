@@ -33,7 +33,7 @@ Enter the code. The yellow "Test code" box appears only on test servers when Wha
 
 ![New request form](04-requester-new-request.jpg)
 
-**2.3** The request gets a number (PG-1006) and status **Awaiting approval**. The history on the right records every step. Until it is approved the requester can **Edit** or **Cancel trip**.
+**2.3** The request gets a number (PG-1006) and status **Waiting for approval**. The history on the right records every step. Until it is approved the requester can **Edit** or **Cancel trip**.
 
 ![Request submitted](05-requester-request-submitted.jpg)
 
@@ -135,4 +135,4 @@ Enter the code. The yellow "Test code" box appears only on test servers when Wha
 
 ## Request statuses
 
-Draft → Awaiting approval → Approved (or Declined) → Vehicle assigned → On the way → Completed. A request can be cancelled until the trip starts.
+Draft → Waiting for approval → Waiting for a vehicle (or Not approved) → Vehicle booked → On the way → Completed. A request can be cancelled until the trip starts.

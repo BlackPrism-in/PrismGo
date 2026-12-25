@@ -7,9 +7,8 @@ import { routeColors, stopIcon, vehicleIcon } from './icons';
 /** Pickup, drop, driven path and the live vehicle for one trip. */
 export function TripMap({ tripId }: { tripId: string }) {
   const { data: track, error } = useTrack(tripId);
-  if (error)
-    return <p className="text-sm text-sand-500">Map unavailable: {(error as Error).message}</p>;
-  if (!track) return <div className="h-80 animate-pulse rounded-lg bg-sand-100" />;
+  if (error) return <p className="text-fg-2">The map can't load: {(error as Error).message}</p>;
+  if (!track) return <div className="h-80 animate-pulse rounded-lg bg-sunken" />;
 
   const pickup: [number, number] = [track.pickup.lat, track.pickup.lng];
   const drop: [number, number] = [track.drop.lat, track.drop.lng];
@@ -23,19 +22,21 @@ export function TripMap({ tripId }: { tripId: string }) {
   return (
     <div className="space-y-2">
       {live && (
-        <p className="text-sm">
+        <p>
           {track.position ? (
             <>
-              <span className="font-semibold">
+              <span className="text-lg font-bold">
                 {track.etaMinutes != null
                   ? `About ${track.etaMinutes} min to ${track.etaTo}`
-                  : 'Live'}
+                  : 'Live position'}
               </span>
-              <span className="text-sand-500"> · updated {timeAgo(track.position.recordedAt)}</span>
+              <span className="block text-xs text-fg-3">
+                Updated {timeAgo(track.position.recordedAt)}. Times are estimates.
+              </span>
             </>
           ) : (
-            <span className="text-sand-500">
-              Waiting for the vehicle&apos;s first GPS position…
+            <span className="text-fg-2">
+              The vehicle shows here as soon as its GPS sends a position.
             </span>
           )}
         </p>
@@ -47,7 +48,7 @@ export function TripMap({ tripId }: { tripId: string }) {
           pathOptions={{ color: routeColors.planned, weight: 2, dashArray: '6 6' }}
         />
         {path.length > 1 && (
-          <Polyline positions={path} pathOptions={{ color: routeColors.driven, weight: 4 }} />
+          <Polyline positions={path} pathOptions={{ color: routeColors.driven, weight: 5 }} />
         )}
         <Marker position={pickup} icon={stopIcon('pickup')}>
           <Popup>Pickup</Popup>
@@ -65,14 +66,14 @@ export function TripMap({ tripId }: { tripId: string }) {
             )}
           >
             <Popup>
-              {track.vehicleRegNo} · {track.position?.speedKmh ?? 0} km/h ·{' '}
+              {track.vehicleRegNo}, {track.position?.speedKmh ?? 0} km/h at{' '}
               {formatTime(track.position!.recordedAt)}
             </Popup>
           </Marker>
         )}
       </BaseMap>
-      <p className="text-xs text-sand-500">
-        Dashed line: straight route. ETA is an estimate until road routing (Google) is connected.
+      <p className="text-xs text-fg-3">
+        Solid line: driven so far. Dashed line: straight from pickup to drop.
       </p>
     </div>
   );

@@ -1,41 +1,44 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ApiStatus } from './ApiStatus';
 
-function renderWithQuery() {
+function renderWithHealth(response: () => Promise<Response>) {
+  const fetchMock = vi.fn().mockImplementation(response);
+  vi.stubGlobal('fetch', fetchMock);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <ApiStatus />
     </QueryClientProvider>,
   );
+  return fetchMock;
 }
+const health = (db: string, redis: string, status: number) => async () =>
+  new Response(JSON.stringify({ status: status === 200 ? 'ok' : 'degraded', db, redis }), {
+    status,
+  });
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('shows online when the API is healthy', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ status: 'ok', db: 'up', redis: 'up' }), { status: 200 }),
-      ),
-  );
-  renderWithQuery();
-  expect(await screen.findByText('API online')).toBeInTheDocument();
+it('says nothing when everything works', async () => {
+  const fetchMock = renderWithHealth(health('up', 'up', 200));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
-it('names the failing dependency when degraded', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ status: 'degraded', db: 'up', redis: 'down' }), {
-        status: 503,
-      }),
-    ),
-  );
-  renderWithQuery();
-  expect(await screen.findByText('API degraded (db up, redis down)')).toBeInTheDocument();
+it('says what still works when only live updates are down', async () => {
+  renderWithHealth(health('up', 'down', 503));
+  expect(await screen.findByRole('status')).toHaveTextContent('Requests and approvals still work');
+});
+
+it('warns that changes will not save when the database is down', async () => {
+  renderWithHealth(health('down', 'up', 503));
+  expect(await screen.findByRole('status')).toHaveTextContent("can't save changes");
+});
+
+it('warns when PrismGo cannot be reached', async () => {
+  renderWithHealth(() => Promise.reject(new TypeError('network')));
+  expect(await screen.findByRole('status')).toHaveTextContent("Can't reach PrismGo");
 });

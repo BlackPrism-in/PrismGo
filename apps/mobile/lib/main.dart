@@ -24,6 +24,7 @@ class PrismGoApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'PrismGo',
       theme: appTheme,
+      darkTheme: appDarkTheme,
       routerConfig: ref.watch(routerProvider),
       debugShowCheckedModeBanner: false,
     );

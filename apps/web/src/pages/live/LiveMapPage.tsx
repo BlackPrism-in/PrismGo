@@ -1,10 +1,18 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { Marker, Popup } from 'react-leaflet';
+import { Link } from 'react-router';
 import { BaseMap, FitBounds, FlyTo } from '../../components/map/BaseMap';
 import { vehicleIcon, type VehicleState } from '../../components/map/icons';
-import { Badge, ErrorBanner, PageHeader } from '../../components/ui';
-import { formatTime, timeAgo } from '../../lib/format';
+import { Plate } from '../../components/Plate';
+import {
+  Badge,
+  ButtonLink,
+  EmptyState,
+  ErrorBanner,
+  PageHeader,
+  Skeleton,
+} from '../../components/ui';
+import { formatDay, formatTime, timeAgo } from '../../lib/format';
 import { useLiveVehicles } from '../../lib/queries';
 import type { LiveVehicle } from '../../lib/types';
 
@@ -13,108 +21,132 @@ function stateOf(v: LiveVehicle): VehicleState {
   return v.trip?.status === 'in_progress' ? 'on_trip' : 'idle';
 }
 
-const STATE_LABEL: Record<VehicleState, { text: string; tone: 'green' | 'blue' | 'slate' }> = {
-  on_trip: { text: 'On a trip', tone: 'blue' },
-  idle: { text: 'Idle', tone: 'green' },
-  stale: { text: 'No recent GPS', tone: 'slate' },
-};
+/** A booking from an earlier day that never started isn't what the vehicle is doing now. */
+function currentOnly(v: LiveVehicle): LiveVehicle {
+  const old =
+    v.trip?.status === 'scheduled' &&
+    new Date(v.trip.scheduledStart).getTime() < Date.now() - 12 * 3_600_000;
+  return old ? { ...v, trip: undefined } : v;
+}
+
+const STATE = {
+  on_trip: { text: 'On a trip', tone: 'action', rank: 0 },
+  idle: { text: 'Free', tone: 'route', rank: 1 },
+  stale: { text: 'No recent GPS', tone: 'plain', rank: 2 },
+} as const;
 
 export function LiveMapPage() {
   const { data, error, isLoading } = useLiveVehicles();
-  const [focus, setFocus] = useState<[number, number] | null>(null);
-  const located = (data ?? []).filter((v) => v.position);
-  const onTrip = located.filter((v) => stateOf(v) === 'on_trip').length;
+  const [focus, setFocus] = useState<{ id: string; at: [number, number] } | null>(null);
+  const vehicles = (data ?? [])
+    .map(currentOnly)
+    .sort((a, b) => STATE[stateOf(a)].rank - STATE[stateOf(b)].rank);
+  const located = vehicles.filter((v) => v.position);
+  const onTrip = vehicles.filter((v) => stateOf(v) === 'on_trip').length;
+  const fresh = vehicles.filter((v) => !v.stale).length;
 
   return (
     <>
       <PageHeader
         title="Live map"
         description={
-          data
-            ? `${located.length} of ${data.length} vehicles reporting · ${onTrip} on a trip`
-            : 'Loading vehicles…'
+          data &&
+          `${onTrip} on a trip. ${fresh} of ${data.length} vehicles are sending their position.`
         }
       />
       <ErrorBanner error={error} />
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
-          {isLoading && <li className="text-sm text-sand-500">Loading…</li>}
-          {data?.map((v) => {
-            const state = stateOf(v);
-            return (
-              <li key={v.id}>
-                <button
-                  type="button"
-                  disabled={!v.position}
-                  onClick={() => v.position && setFocus([v.position.lat, v.position.lng])}
-                  className="w-full rounded-xl border border-sand-200 bg-white p-3 text-left hover:border-coral-500 disabled:cursor-default disabled:hover:border-sand-200"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-semibold">{v.regNo}</span>
-                    <Badge tone={STATE_LABEL[state].tone}>{STATE_LABEL[state].text}</Badge>
-                  </div>
-                  {v.trip ? (
-                    <div className="mt-1 text-sm">
-                      <Link
-                        to={`/requests/${v.trip.requestId}`}
-                        className="text-coral-700 hover:underline"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {v.trip.code}
-                      </Link>{' '}
-                      · {v.trip.requesterName}
-                      <div className="text-xs text-sand-600">
-                        {v.trip.status === 'in_progress'
-                          ? `To ${v.trip.dropAddress}`
-                          : `Pickup ${formatTime(v.trip.scheduledStart)} at ${v.trip.pickupAddress}`}
-                        {v.trip.etaMinutes != null && ` · ~${v.trip.etaMinutes} min`}
+      {data?.length === 0 ? (
+        <EmptyState action={<ButtonLink to="/admin/vehicles">Add a vehicle</ButtonLink>}>
+          Vehicles show here once they are added and their GPS tracker is linked.
+        </EmptyState>
+      ) : (
+        <div className="flex flex-col-reverse gap-5 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)]">
+          <div className="lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto">
+            {isLoading && <Skeleton rows={4} />}
+            {vehicles.length > 0 && (
+              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+                {vehicles.map((v) => {
+                  const state = STATE[stateOf(v)];
+                  return (
+                    <li
+                      key={v.id}
+                      className={`relative p-4 ${focus?.id === v.id ? 'bg-route-soft' : v.position ? 'hover:bg-sunken' : ''}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          disabled={!v.position}
+                          aria-label={`Show ${v.regNo} on the map`}
+                          onClick={() =>
+                            v.position &&
+                            setFocus({ id: v.id, at: [v.position.lat, v.position.lng] })
+                          }
+                          className="after:absolute after:inset-0 after:content-[''] disabled:cursor-default"
+                        >
+                          <Plate regNo={v.regNo} size="sm" />
+                        </button>
+                        <Badge tone={state.tone}>{state.text}</Badge>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="mt-1 text-xs text-sand-500">No trip in the next hour</div>
-                  )}
-                  <div className="mt-1 text-xs text-sand-500">
-                    {v.position
-                      ? `GPS ${timeAgo(v.position.recordedAt)}`
-                      : v.gpsDeviceId
-                        ? 'No GPS yet'
-                        : 'No tracker linked'}
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <BaseMap className="h-[70vh] rounded-xl border border-sand-200">
-          <FitBounds
-            points={located.map((v) => [v.position!.lat, v.position!.lng])}
-            fitKey={located.map((v) => v.id).join(',')}
-          />
-          <FlyTo to={focus} />
-          {located.map((v) => (
-            <Marker
-              key={v.id}
-              position={[v.position!.lat, v.position!.lng]}
-              icon={vehicleIcon(stateOf(v), v.position!.heading, v.regNo)}
-            >
-              <Popup>
-                <div className="space-y-1 text-sm">
-                  <div className="font-mono font-semibold">{v.regNo}</div>
+                      {v.trip && (
+                        <div className="mt-2">
+                          <Link
+                            to={`/requests/${v.trip.requestId}`}
+                            className="relative z-[1] font-semibold text-route underline underline-offset-4"
+                          >
+                            {v.trip.requesterName}
+                          </Link>
+                          <div className="text-xs text-fg-2">
+                            {v.trip.status === 'in_progress'
+                              ? `To ${v.trip.dropAddress}`
+                              : `Pickup ${formatDay(v.trip.scheduledStart)}, ${formatTime(v.trip.scheduledStart)} at ${v.trip.pickupAddress}`}
+                            {v.trip.etaMinutes != null && `, about ${v.trip.etaMinutes} min`}
+                          </div>
+                        </div>
+                      )}
+                      <div className="mt-1.5 text-xs text-fg-3">
+                        {v.position
+                          ? `Position from ${timeAgo(v.position.recordedAt)}`
+                          : v.gpsDeviceId
+                            ? 'Tracker linked, no position yet'
+                            : 'No tracker linked'}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <BaseMap className="h-[52dvh] rounded-lg border border-line lg:h-[calc(100dvh-11rem)]">
+            <FitBounds
+              points={located.map((v) => [v.position!.lat, v.position!.lng])}
+              fitKey={located
+                .map((v) => v.id)
+                .sort()
+                .join(',')}
+            />
+            <FlyTo to={focus?.at ?? null} />
+            {located.map((v) => (
+              <Marker
+                key={v.id}
+                position={[v.position!.lat, v.position!.lng]}
+                icon={vehicleIcon(stateOf(v), v.position!.heading, v.regNo)}
+              >
+                <Popup>
+                  <strong>{v.regNo}</strong>
                   {v.trip && (
-                    <div>
-                      <Link to={`/requests/${v.trip.requestId}`}>{v.trip.code}</Link> ·{' '}
-                      {v.trip.requesterName}
-                    </div>
+                    <>
+                      <br />
+                      <Link to={`/requests/${v.trip.requestId}`}>{v.trip.requesterName}</Link>
+                    </>
                   )}
-                  <div>
-                    {v.position!.speedKmh ?? 0} km/h · {timeAgo(v.position!.recordedAt)}
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
-        </BaseMap>
-      </div>
+                  <br />
+                  {v.position!.speedKmh ?? 0} km/h, {timeAgo(v.position!.recordedAt)}
+                </Popup>
+              </Marker>
+            ))}
+          </BaseMap>
+        </div>
+      )}
     </>
   );
 }

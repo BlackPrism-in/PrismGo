@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth, useMe } from '../auth/auth-context';
-import { Logo } from '../components/Logo';
+import { SignFrame } from '../components/SignFrame';
 import { Button, ErrorBanner, TextField } from '../components/ui';
 
 /** Shown once after a new number's first login. */
@@ -26,45 +26,34 @@ export function ProfileSetup() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <Logo className="text-3xl" />
+    <SignFrame>
+      <form onSubmit={submit} noValidate className="space-y-5">
+        <div>
+          <h1 className="text-xl font-bold">Welcome to PrismGo</h1>
+          <p className="mt-1 text-fg-2">HODs and drivers will see this name on your trips.</p>
         </div>
-        <form
-          onSubmit={submit}
-          noValidate
-          className="space-y-4 rounded-xl border border-sand-200 bg-white p-6 shadow-sm"
-        >
-          <h1 className="text-lg font-semibold">Welcome to PrismGo</h1>
-          <p className="text-sm text-sand-600">Tell us your name to get started.</p>
-          <TextField
-            label="Full name"
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoFocus
-          />
-          <TextField
-            label="Work email (optional)"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <ErrorBanner error={error} />
-          <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? 'Saving…' : 'Continue'}
-          </Button>
-          <button
-            type="button"
-            className="block w-full text-center text-sm text-sand-600 hover:underline"
-            onClick={() => void logout()}
-          >
-            Log out
-          </button>
-        </form>
-      </div>
-    </div>
+        <TextField
+          label="Full name"
+          autoComplete="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoFocus
+        />
+        <TextField
+          label="Work email (optional)"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <ErrorBanner error={error} />
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+          {busy ? 'Saving…' : 'Continue'}
+        </Button>
+        <Button variant="quiet" className="w-full" onClick={() => void logout()}>
+          Log out
+        </Button>
+      </form>
+    </SignFrame>
   );
 }

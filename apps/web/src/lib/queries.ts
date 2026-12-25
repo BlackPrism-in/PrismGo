@@ -46,8 +46,9 @@ export const useDrivers = () =>
   useQuery({ queryKey: keys.drivers, queryFn: () => get<Driver[]>('/drivers') });
 
 /** params e.g. "scope=approvals&status=pending_approval" */
-export const useRequests = (params = '') =>
+export const useRequests = (params = '', enabled = true) =>
   useQuery({
+    enabled,
     queryKey: keys.requests(params),
     queryFn: () => get<TripRequest[]>(`/requests${params ? `?${params}` : ''}`),
   });
@@ -104,6 +105,9 @@ export function useRequestAction() {
       return Promise.all([
         qc.invalidateQueries({ queryKey: ['requests'] }),
         qc.invalidateQueries({ queryKey: ['availability'] }),
+        // Don't wait for the socket: starting or ending a trip changes what the maps say.
+        qc.invalidateQueries({ queryKey: ['track'] }),
+        qc.invalidateQueries({ queryKey: keys.liveVehicles }),
       ]);
     },
   });

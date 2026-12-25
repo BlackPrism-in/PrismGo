@@ -1,5 +1,7 @@
 import { VEHICLE_STATUSES, type VehicleStatus } from '@prismgo/shared';
 import { useState, type FormEvent } from 'react';
+import { Plate } from '../../components/Plate';
+import { toast } from '../../lib/toast';
 import {
   Badge,
   Button,
@@ -10,18 +12,22 @@ import {
   Field,
   Modal,
   PageHeader,
+  rowButtonClass,
+  rowClass,
   Select,
+  Skeleton,
   TextField,
+  wideCell,
 } from '../../components/ui';
-import { statusLabel, timeAgo } from '../../lib/format';
+import { sentence, statusLabel, timeAgo } from '../../lib/format';
 import { useSave, useUnlinkedTrackers, useVehicles } from '../../lib/queries';
 import type { UnlinkedTracker, UpdateVehicle, Vehicle } from '../../lib/types';
 
 const STATUS_TONE = {
-  available: 'green',
-  on_trip: 'blue',
-  maintenance: 'amber',
-  inactive: 'slate',
+  available: 'route',
+  on_trip: 'action',
+  maintenance: 'wait',
+  inactive: 'plain',
 } as const;
 
 export function VehiclesPage() {
@@ -35,7 +41,7 @@ export function VehiclesPage() {
     <>
       <PageHeader
         title="Vehicles"
-        description="Trackers link themselves: when a vehicle's reg no matches the GPS vendor's, its tracker IMEI is filled in."
+        description="Trackers link themselves when the number plate matches the GPS vendor's record."
         action={
           <Button
             onClick={() => {
@@ -49,18 +55,20 @@ export function VehiclesPage() {
       />
       <ErrorBanner error={error} />
       {!!unlinked.data?.length && (
-        <section className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4">
-          <h2 className="font-semibold text-ink">GPS trackers not matched to a vehicle</h2>
-          <p className="mb-3 text-sm text-sand-700">
-            The GPS vendor reports these trackers, but no vehicle here has the same reg no. Add the
-            vehicle, or correct the reg no of an existing one.
+        <section className="mb-8 rounded-lg bg-wait-soft p-4 sm:p-5">
+          <h2 className="text-base font-bold text-wait">Trackers without a vehicle</h2>
+          <p className="mb-3 max-w-prose">
+            These are sending positions, but no vehicle here has the same number plate. Add the
+            vehicle, or correct the plate of one below.
           </p>
-          <DataTable head={['Vehicle no (GPS vendor)', 'Tracker IMEI', 'Last seen', '']}>
+          <DataTable head={['Vehicle', { wide: 'Tracker IMEI' }, { wide: 'Last seen' }, '']}>
             {unlinked.data.map((t) => (
               <tr key={t.imei}>
-                <td className={`${cellClass} font-mono font-medium`}>{t.vehicleNo || '—'}</td>
-                <td className={`${cellClass} font-mono text-xs`}>{t.imei}</td>
-                <td className={cellClass}>{timeAgo(t.lastSeen)}</td>
+                <td className={cellClass}>
+                  {t.vehicleNo ? <Plate regNo={t.vehicleNo} size="sm" /> : 'No plate sent'}
+                </td>
+                <td className={wideCell}>{t.imei}</td>
+                <td className={wideCell}>{timeAgo(t.lastSeen)}</td>
                 <td className={`${cellClass} text-right`}>
                   <Button
                     variant="secondary"
@@ -77,37 +85,50 @@ export function VehiclesPage() {
           </DataTable>
         </section>
       )}
-      <DataTable head={['Reg no', 'Type', 'Make / model', 'Seats', 'GPS device', 'Status']}>
-        {isLoading ? (
-          <EmptyRow colSpan={6}>Loading…</EmptyRow>
-        ) : !data?.length ? (
-          <EmptyRow colSpan={6}>No vehicles yet.</EmptyRow>
-        ) : (
-          data.map((v) => (
-            <tr
-              key={v.id}
-              className="cursor-pointer hover:bg-sand-50"
-              onClick={() => setEditing(v)}
-            >
-              <td className={`${cellClass} font-mono font-medium`}>{v.regNo}</td>
-              <td className={cellClass}>{v.type}</td>
-              <td className={cellClass}>{[v.make, v.model].filter(Boolean).join(' ') || '—'}</td>
-              <td className={cellClass}>{v.seats}</td>
-              <td className={cellClass}>
-                {v.gpsDeviceId ? (
-                  <span className="font-mono text-xs">{v.gpsDeviceId}</span>
-                ) : (
-                  <span className="text-amber-700">Not linked</span>
-                )}
-              </td>
-              <td className={cellClass}>
-                <Badge tone={STATUS_TONE[v.status]}>{statusLabel(v.status)}</Badge>
-              </td>
-            </tr>
-          ))
-        )}
-      </DataTable>
+      {isLoading ? (
+        <Skeleton rows={5} className="h-12" />
+      ) : (
+        <DataTable
+          head={[
+            'Number plate',
+            { wide: 'Type' },
+            { wide: 'Make and model' },
+            { wide: 'Seats' },
+            'GPS tracker',
+            'Status',
+          ]}
+        >
+          {!data?.length ? (
+            <EmptyRow colSpan={6}>No vehicles yet. Add the first one to start booking.</EmptyRow>
+          ) : (
+            data.map((v) => (
+              <tr key={v.id} className={rowClass}>
+                <td className={cellClass}>
+                  <button
+                    type="button"
+                    className={rowButtonClass}
+                    aria-label={`Edit ${v.regNo}`}
+                    onClick={() => setEditing(v)}
+                  >
+                    <Plate regNo={v.regNo} size="sm" />
+                  </button>
+                </td>
+                <td className={wideCell}>{v.type}</td>
+                <td className={wideCell}>{[v.make, v.model].filter(Boolean).join(' ') || '–'}</td>
+                <td className={wideCell}>{v.seats}</td>
+                <td className={cellClass}>
+                  {v.gpsDeviceId ? 'Linked' : <span className="text-wait">Not linked</span>}
+                </td>
+                <td className={cellClass}>
+                  <Badge tone={STATUS_TONE[v.status]}>{sentence(statusLabel(v.status))}</Badge>
+                </td>
+              </tr>
+            ))
+          )}
+        </DataTable>
+      )}
       <Modal
+        kind="sheet"
         open={editing !== null}
         title={
           editing === 'new'
@@ -157,14 +178,22 @@ function VehicleForm({
       gpsDeviceId: gpsDeviceId || null,
       ...(vehicle ? { status } : {}),
     };
-    save.mutate({ id: vehicle?.id, body }, { onSuccess: onDone });
+    save.mutate(
+      { id: vehicle?.id, body },
+      {
+        onSuccess: () => {
+          toast(vehicle ? `Saved ${regNo}` : `Added ${regNo}`);
+          onDone();
+        },
+      },
+    );
   }
 
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <TextField
-          label="Reg no"
+          label="Number plate"
           value={regNo}
           onChange={(e) => setRegNo(e.target.value)}
           placeholder="WB74BS4165"
@@ -193,7 +222,7 @@ function VehicleForm({
             <Select value={status} onChange={(e) => setStatus(e.target.value as VehicleStatus)}>
               {VEHICLE_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {statusLabel(s)}
+                  {sentence(statusLabel(s))}
                 </option>
               ))}
             </Select>
@@ -201,10 +230,10 @@ function VehicleForm({
         )}
       </div>
       <TextField
-        label="GPS device id"
+        label="GPS tracker IMEI"
         value={gpsDeviceId}
         onChange={(e) => setGpsDeviceId(e.target.value)}
-        hint="The tracker's IMEI. Leave empty: it is filled in when the reg no matches the GPS vendor."
+        hint="Leave empty. It fills in when the plate matches the GPS vendor's record."
       />
       <ErrorBanner error={save.error} />
       <div className="flex justify-end gap-2">

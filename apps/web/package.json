@@ -13,9 +13,11 @@
     "api:types": "openapi-typescript ../api/openapi.json -o src/lib/api-schema.d.ts"
   },
   "dependencies": {
+    "@fontsource-variable/overpass": "^5.3.1",
     "@prismgo/shared": "workspace:*",
     "@tanstack/react-query": "^5.104.2",
     "leaflet": "^1.9.4",
+    "lucide-react": "^1.96.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-leaflet": "^5.0.0",

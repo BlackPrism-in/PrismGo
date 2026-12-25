@@ -7,11 +7,15 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/offline_screen.dart';
 import '../features/auth/session_controller.dart';
 import '../features/auth/profile_screen.dart';
+import '../features/dispatch/assign_screen.dart';
+import '../features/dispatch/dispatch_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/requests/request_detail_screen.dart';
 import '../features/requests/request_form_screen.dart';
 import '../features/requests/requests_screen.dart';
+import '../features/requests/requests_providers.dart';
+import '../features/tracking/fleet_map_screen.dart';
 import 'shell.dart';
 
 /// Rebuilds routing whenever the session changes (login, logout, expiry).
@@ -19,6 +23,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref.listen(sessionControllerProvider, (_, _) => refresh.value++);
   ref.onDispose(refresh.dispose);
+
+  String? transportOnly(BuildContext context, GoRouterState state) =>
+      isTransport(ref.read(sessionControllerProvider).value) ? null : '/';
 
   return GoRouter(
     refreshListenable: refresh,
@@ -80,6 +87,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ApprovalsScreen(),
           ),
           GoRoute(
+            path: '/dispatch',
+            redirect: transportOnly,
+            builder: (context, state) => const DispatchScreen(),
+          ),
+          GoRoute(
+            path: '/live',
+            redirect: transportOnly,
+            builder: (context, state) => const FleetMapScreen(),
+          ),
+          GoRoute(
             path: '/notifications',
             builder: (context, state) => const NotificationsScreen(),
           ),
@@ -88,12 +105,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Full-screen pages pushed over the tabs.
       GoRoute(
         path: '/requests/new',
-        builder: (context, state) => const RequestFormScreen(),
+        builder: (context, state) =>
+            RequestFormScreen(againId: state.uri.queryParameters['again']),
       ),
       GoRoute(
         path: '/requests/:id',
         builder: (context, state) =>
             RequestDetailScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/requests/:id/assign',
+        redirect: transportOnly,
+        builder: (context, state) =>
+            AssignScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/requests/:id/edit',
