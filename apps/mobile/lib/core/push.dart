@@ -77,8 +77,10 @@ final pushProvider = Provider.autoDispose.family<void, GoRouter>((ref, router) {
     try {
       final initial = await messaging.getInitialMessage();
       if (initial != null) open(initial);
-      // Android 13+ asks the user; earlier versions allow by default.
-      await messaging.requestPermission();
+      // On Android the "Turn on alerts" step asks (alerts_setup_screen.dart).
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await messaging.requestPermission();
+      }
     } catch (e) {
       debugPrint('Push permission not settled: $e');
     }

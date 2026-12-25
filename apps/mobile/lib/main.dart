@@ -3,17 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/router.dart';
 import 'app/theme.dart';
+import 'core/alerts.dart';
 import 'core/preferences.dart';
 import 'core/push.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final (push, saved) = await (initPush(), loadPreferences()).wait;
+  final (push, saved, alerts) = await (
+    initPush(),
+    loadPreferences(),
+    loadAlerts(),
+  ).wait;
   runApp(
     ProviderScope(
       overrides: [
         pushAvailableProvider.overrideWithValue(push),
         savedPreferencesProvider.overrideWithValue(saved),
+        savedAlertsProvider.overrideWithValue(alerts),
       ],
       child: const PrismGoApp(),
     ),

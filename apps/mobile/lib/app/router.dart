@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/alerts.dart';
 import '../features/approvals/approvals_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/offline_screen.dart';
@@ -10,6 +11,7 @@ import '../features/auth/profile_screen.dart';
 import '../features/dispatch/assign_screen.dart';
 import '../features/dispatch/dispatch_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/notifications/alerts_setup_screen.dart';
 import '../features/notifications/notifications_screen.dart';
 import '../features/requests/request_detail_screen.dart';
 import '../features/requests/request_form_screen.dart';
@@ -44,6 +46,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (needsProfile(session.value!)) {
         return at == '/profile' ? null : '/profile';
       }
+      if (ref.read(alertsProvider).needsSetup) {
+        return at == '/alerts' ? null : '/alerts';
+      }
       if (publicPages.contains(at) ||
           at == '/splash' ||
           at == '/offline' ||
@@ -62,6 +67,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile',
         builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: '/alerts',
+        builder: (context, state) => const AlertsSetupScreen(),
       ),
       GoRoute(
         path: '/offline',

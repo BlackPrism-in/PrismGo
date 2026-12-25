@@ -6,6 +6,7 @@ import 'package:prismgo_api/prismgo_api.dart';
 
 import '../../app/logo.dart';
 import '../../app/theme.dart';
+import '../../core/alerts.dart';
 import '../../core/api.dart';
 import '../../shared/format.dart';
 import '../../shared/motion.dart';
@@ -51,6 +52,14 @@ class HomeScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _ApiStatus(),
+                  if (ref.watch(alertsProvider).needsReminder)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: Notice(
+                        'Alerts are not set up on this phone. Turn them on',
+                        onTap: () => context.push('/alerts'),
+                      ),
+                    ),
                   if (canRequest(me)) ...[
                     const SizedBox(height: 16),
                     FilledButton.icon(
