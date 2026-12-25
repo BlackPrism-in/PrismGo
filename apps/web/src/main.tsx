@@ -27,6 +27,11 @@ const admin = (element: React.ReactNode) => (
   <RequireRole roles={MASTER_DATA_ROLES}>{element}</RequireRole>
 );
 
+/** Admins and the transport desk don't travel on requests; the API refuses theirs too. */
+const traveller = (element: React.ReactNode) => (
+  <RequireRole roles={['requester', 'hod']}>{element}</RequireRole>
+);
+
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   {
@@ -37,8 +42,8 @@ const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <DashboardPage /> },
-      { path: 'requests', element: <RequestsPage /> },
-      { path: 'requests/new', element: <RequestFormPage /> },
+      { path: 'requests', element: traveller(<RequestsPage />) },
+      { path: 'requests/new', element: traveller(<RequestFormPage />) },
       { path: 'requests/:id', element: <RequestDetailPage /> },
       { path: 'requests/:id/edit', element: <RequestFormPage /> },
       {

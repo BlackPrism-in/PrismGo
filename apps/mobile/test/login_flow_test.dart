@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prismgo/app/router.dart';
+import 'package:prismgo/features/home/home_screen.dart';
+import 'package:prismgo/features/requests/request_form_screen.dart';
 import 'package:prismgo/main.dart';
 import 'package:prismgo_api/prismgo_api.dart';
 
@@ -37,6 +40,25 @@ void main() {
     expect(find.text('Hello, Rahul'), findsOneWidget);
     expect(find.text('Request a vehicle'), findsOneWidget);
     expect(find.text('Approvals'), findsNothing);
+  });
+
+  testWidgets('only requesters and HODs can open the request form', (
+    tester,
+  ) async {
+    Future<Finder> open(Role role) async {
+      await tester.pumpWidget(const SizedBox());
+      await pumpApp(tester, signedIn: me(roles: [role]));
+      ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      ).read(routerProvider).go('/requests/new');
+      await tester.pumpAndSettle();
+      return find.byType(RequestFormScreen);
+    }
+
+    expect(await open(Role.superAdmin), findsNothing);
+    expect(await open(Role.transportManager), findsNothing);
+    expect(await open(Role.requester), findsOneWidget);
+    expect(await open(Role.hod), findsOneWidget);
   });
 
   testWidgets('the keyboard Send and Done keys submit number and code', (
