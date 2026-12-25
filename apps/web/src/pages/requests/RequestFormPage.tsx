@@ -132,7 +132,7 @@ function RequestForm({
         : await post<TripRequest>('/requests', { ...body, submit });
       await qc.invalidateQueries({ queryKey: ['requests'] });
       qc.setQueryData(['request', saved.id], saved);
-      toast(existing ? 'Changes saved' : submit ? 'Submitted for approval' : 'Draft saved');
+      toast(existing ? 'Changes saved' : submit ? 'Request sent' : 'Draft saved');
       void navigate(`/requests/${saved.id}`, { replace: true });
     } catch (err) {
       setError(err);
@@ -324,7 +324,7 @@ function RequestForm({
           </p>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="lg" className="grow sm:grow-0" disabled={busy || !ready}>
-              {busy ? 'Saving…' : existing ? 'Save changes' : 'Submit for approval'}
+              {busy ? 'Saving…' : existing ? 'Save changes' : 'Send request'}
             </Button>
             {!existing && (
               <Button

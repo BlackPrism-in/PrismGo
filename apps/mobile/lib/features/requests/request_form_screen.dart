@@ -186,7 +186,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
             widget.existing != null
                 ? 'Changes saved'
                 : submit
-                ? 'Submitted for approval'
+                ? 'Request sent'
                 : 'Draft saved',
           ),
         ),
@@ -417,7 +417,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                               ? 'Saving…'
                               : editing
                               ? 'Save changes'
-                              : 'Submit for approval',
+                              : 'Send request',
                         ),
                       ),
                     ),

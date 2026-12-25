@@ -260,11 +260,7 @@ void main() {
       ]);
 
       FilledButton submit() => tester.widget<FilledButton>(
-        find.widgetWithText(
-          FilledButton,
-          'Submit for approval',
-          skipOffstage: false,
-        ),
+        find.widgetWithText(FilledButton, 'Send request', skipOffstage: false),
       );
       expect(find.textContaining('coordinates'), findsNothing);
       expect(submit().onPressed, isNull);

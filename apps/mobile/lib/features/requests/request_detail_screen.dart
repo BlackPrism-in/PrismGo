@@ -210,10 +210,8 @@ class _MainActionsState extends ConsumerState<_MainActions>
         ),
       if (can('submit'))
         FilledButton(
-          onPressed: when(
-            () => run((a) => a.submit(r.id), 'Submitted for approval'),
-          ),
-          child: const Text('Submit for approval'),
+          onPressed: when(() => run((a) => a.submit(r.id), 'Request sent')),
+          child: const Text('Send request'),
         ),
       if (can('assign'))
         FilledButton(

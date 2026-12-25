@@ -79,9 +79,9 @@ export function RequestDetailPage() {
           {can('submit') && (
             <Button
               disabled={action.isPending}
-              onClick={() => run(`/requests/${r.id}/submit`, 'Submitted for approval')}
+              onClick={() => run(`/requests/${r.id}/submit`, 'Request sent')}
             >
-              Submit for approval
+              Send request
             </Button>
           )}
           {can('end') && (
