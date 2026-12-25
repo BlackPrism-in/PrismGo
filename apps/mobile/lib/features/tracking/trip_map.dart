@@ -113,7 +113,7 @@ class _MapBody extends StatelessWidget {
               ),
             ),
             children: [
-              streetTiles(context),
+              const StreetTiles(),
               PolylineLayer(
                 polylines: [
                   Polyline(

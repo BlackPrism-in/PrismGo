@@ -43,31 +43,30 @@
   --c-sign-mark: #84f2d6;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --c-canvas: #121917;
-    --c-surface: #1b2421;
-    --c-sunken: #0d1311;
-    --c-line: #2e3a36;
-    --c-line-strong: #72827c;
-    --c-fg: #e8efec;
-    --c-fg-2: #b6c3be;
-    --c-fg-3: #94a39d;
+/* Set by public/theme.js and src/lib/preferences.ts: the person's choice, or the device's. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --c-canvas: #121917;
+  --c-surface: #1b2421;
+  --c-sunken: #0d1311;
+  --c-line: #2e3a36;
+  --c-line-strong: #72827c;
+  --c-fg: #e8efec;
+  --c-fg-2: #b6c3be;
+  --c-fg-3: #94a39d;
 
-    --c-action-soft: #44251a;
-    --c-action-ink: #ff9c7c;
+  --c-action-soft: #44251a;
+  --c-action-ink: #ff9c7c;
 
-    --c-route: #84f2d6;
-    --c-route-soft: #17392f;
-    --c-wait: #ffc968;
-    --c-wait-soft: #3b2d12;
-    --c-bad: #ff9f96;
-    --c-bad-soft: #45201c;
+  --c-route: #84f2d6;
+  --c-route-soft: #17392f;
+  --c-wait: #ffc968;
+  --c-wait-soft: #3b2d12;
+  --c-bad: #ff9f96;
+  --c-bad-soft: #45201c;
 
-    --c-sign: #0d2e26;
-    --c-sign-2: #0a241e;
-  }
+  --c-sign: #0d2e26;
+  --c-sign-2: #0a241e;
 }
 
 @theme inline {
@@ -170,10 +169,8 @@ dialog[data-kind='sheet'][open] {
 }
 
 /* Street tiles are drawn for daylight; soften them at night. Markers stay true. */
-@media (prefers-color-scheme: dark) {
-  .leaflet-tile-pane {
-    filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.85);
-  }
+:root[data-map='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.85);
 }
 .leaflet-container {
   font-family: inherit;

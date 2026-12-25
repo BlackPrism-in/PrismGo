@@ -6,10 +6,10 @@ const read = (block: string) =>
   Object.fromEntries(
     [...block.matchAll(/--c-([\w-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]),
   );
-const light = read(css.slice(0, css.indexOf('@media (prefers-color-scheme: dark)')));
+const light = read(css.slice(0, css.indexOf(":root[data-theme='dark']")));
 const dark = {
   ...light,
-  ...read(css.slice(css.indexOf('@media (prefers-color-scheme: dark)'), css.indexOf('@theme'))),
+  ...read(css.slice(css.indexOf(":root[data-theme='dark']"), css.indexOf('@theme'))),
 };
 
 function luminance(hex: string) {

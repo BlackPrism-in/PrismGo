@@ -4,6 +4,8 @@ import 'package:prismgo_api/prismgo_api.dart';
 
 import '../../app/theme.dart';
 import '../../core/phone.dart';
+import '../../core/preferences.dart';
+import '../../shared/widgets.dart';
 import '../auth/session_controller.dart';
 
 const _roleLabels = {
@@ -13,14 +15,27 @@ const _roleLabels = {
   Role.superAdmin: 'Super admin',
 };
 
-/// Who is logged in, and the way out.
+const _themes = {
+  ThemeMode.system: 'Same as phone',
+  ThemeMode.light: 'Light',
+  ThemeMode.dark: 'Dark',
+};
+const _maps = {
+  MapLook.app: 'Same as app',
+  MapLook.light: 'Light',
+  MapLook.dark: 'Dark',
+};
+
+/// Who is logged in, how the app looks on this phone, and the way out.
 void showAccountSheet(BuildContext context, WidgetRef ref, MeDto me) {
   showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (sheet) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -32,6 +47,8 @@ void showAccountSheet(BuildContext context, WidgetRef ref, MeDto me) {
               me.roles.map((r) => _roleLabels[r]).join(', '),
               style: sheet.text.bodySmall,
             ),
+            const SizedBox(height: 20),
+            const _Look(),
             const SizedBox(height: 20),
             OutlinedButton(
               onPressed: () {
@@ -45,4 +62,37 @@ void showAccountSheet(BuildContext context, WidgetRef ref, MeDto me) {
       ),
     ),
   );
+}
+
+/// Changes apply as they are picked, so there is nothing to save.
+class _Look extends ConsumerWidget {
+  const _Look();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(preferencesProvider);
+    final change = ref.read(preferencesProvider.notifier);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('App colours', style: context.text.titleSmall),
+        ChoiceRow(
+          options: _themes.values.toList(),
+          selected: _themes[now.theme],
+          onSelected: (o) => change.set(
+            theme: _themes.entries.firstWhere((e) => e.value == o).key,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text('Map colours', style: context.text.titleSmall),
+        ChoiceRow(
+          options: _maps.values.toList(),
+          selected: _maps[now.map],
+          onSelected: (o) => change.set(
+            map: _maps.entries.firstWhere((e) => e.value == o).key,
+          ),
+        ),
+      ],
+    );
+  }
 }

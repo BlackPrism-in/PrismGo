@@ -1,21 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
+import '../../core/preferences.dart';
 
 /// Where the client's fleet runs; maps with markers fit to them instead.
 const siliguri = LatLng(26.7187, 88.4250);
 
-/// OpenStreetMap tiles until the Google Maps key is configured; dimmed at night.
-Widget streetTiles(BuildContext context) => TileLayer(
-  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  userAgentPackageName: 'in.blackprism.prismgo',
-  tileBuilder: Theme.of(context).brightness == Brightness.dark
-      ? darkModeTileBuilder
-      : null,
-);
+/// OpenStreetMap tiles until the Google Maps key is configured. Light or dark as
+/// chosen in preferences.
+class StreetTiles extends ConsumerWidget {
+  const StreetTiles({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => TileLayer(
+    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    userAgentPackageName: 'in.blackprism.prismgo',
+    tileBuilder:
+        ref.watch(preferencesProvider).mapIsDark(Theme.of(context).brightness)
+        ? darkModeTileBuilder
+        : null,
+  );
+}
 
 /// Round vehicle marker; an arrow shows heading when it is known.
 class VehicleDot extends StatelessWidget {

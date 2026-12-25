@@ -6,6 +6,7 @@
     <title>PrismGo Privacy Policy</title>
     <meta name="theme-color" content="#0c4a3b" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script src="/theme.js"></script>
     <style>
       :root {
         --bg: #eef2f0;
@@ -15,15 +16,17 @@
         --card: #ffffff;
         --border: #d2dbd7;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #121917;
-          --text: #e8efec;
-          --muted: #94a39d;
-          --accent: #84f2d6;
-          --card: #1b2421;
-          --border: #2e3a36;
-        }
+      :root {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #121917;
+        --text: #e8efec;
+        --muted: #94a39d;
+        --accent: #84f2d6;
+        --card: #1b2421;
+        --border: #2e3a36;
       }
       body {
         margin: 0;
@@ -148,9 +151,9 @@
           <li>
             <strong>Service providers</strong> that run PrismGo on our behalf: Meta (WhatsApp
             messages, including login codes), Google Firebase (push notifications), our hosting
-            provider (Render), Geoapify with OpenStreetMap data (address search: only the
-            words you search for are sent, not who you are), and the GPS tracking provider that
-            supplies vehicle locations.
+            provider (Render), Geoapify with OpenStreetMap data (address search: only the words you
+            search for are sent, not who you are), and the GPS tracking provider that supplies
+            vehicle locations.
           </li>
           <li>Authorities, when the law requires it.</li>
         </ul>

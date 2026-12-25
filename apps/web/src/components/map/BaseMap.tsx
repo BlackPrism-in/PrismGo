@@ -1,7 +1,9 @@
 import 'leaflet/dist/leaflet.css';
 import L, { type LatLngExpression } from 'leaflet';
+import { Moon, Sun } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
+import { setPreferences, useMapIsDark } from '../../lib/preferences';
 
 // Siliguri, where the client's fleet runs; maps with markers fit to them instead.
 const SILIGURI: LatLngExpression = [26.7187, 88.425];
@@ -24,7 +26,25 @@ export function BaseMap({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       {children}
+      <MapLight />
     </MapContainer>
+  );
+}
+
+/** Switches every map between day and night colours, whatever the app looks like. */
+function MapLight() {
+  const dark = useMapIsDark();
+  const label = dark ? 'Use the light map' : 'Use the dark map';
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={() => setPreferences({ map: dark ? 'light' : 'dark' })}
+      className="absolute top-2.5 right-2.5 z-[1000] flex h-10 w-10 items-center justify-center rounded-md border border-line-strong bg-surface text-fg hover:bg-sunken"
+    >
+      {dark ? <Sun aria-hidden size={18} /> : <Moon aria-hidden size={18} />}
+    </button>
   );
 }
 

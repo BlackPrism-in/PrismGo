@@ -3,14 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/router.dart';
 import 'app/theme.dart';
+import 'core/preferences.dart';
 import 'core/push.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final push = await initPush();
+  final (push, saved) = await (initPush(), loadPreferences()).wait;
   runApp(
     ProviderScope(
-      overrides: [pushAvailableProvider.overrideWithValue(push)],
+      overrides: [
+        pushAvailableProvider.overrideWithValue(push),
+        savedPreferencesProvider.overrideWithValue(saved),
+      ],
       child: const PrismGoApp(),
     ),
   );
@@ -25,6 +29,7 @@ class PrismGoApp extends ConsumerWidget {
       title: 'PrismGo',
       theme: appTheme,
       darkTheme: appDarkTheme,
+      themeMode: ref.watch(preferencesProvider).theme,
       routerConfig: ref.watch(routerProvider),
       debugShowCheckedModeBanner: false,
     );

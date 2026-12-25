@@ -7,6 +7,7 @@ import { MASTER_DATA_ROLES } from './auth/auth-context';
 import { AuthProvider } from './auth/AuthProvider';
 import { RequireAuth, RequireRole } from './auth/guards';
 import './index.css';
+import { startPreferences } from './lib/preferences';
 import { DriversPage } from './pages/admin/DriversPage';
 import { UsersPage } from './pages/admin/UsersPage';
 import { VehiclesPage } from './pages/admin/VehiclesPage';
@@ -18,6 +19,8 @@ import { RequestFormPage } from './pages/requests/RequestFormPage';
 import { RequestsPage } from './pages/requests/RequestsPage';
 import { LiveMapPage } from './pages/live/LiveMapPage';
 import { LoginPage } from './pages/LoginPage';
+
+startPreferences();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },

@@ -123,7 +123,7 @@ class _FleetMapScreenState extends ConsumerState<FleetMapScreen> {
                     ),
             ),
             children: [
-              streetTiles(context),
+              const StreetTiles(),
               MarkerLayer(
                 markers: [
                   for (final v in located)

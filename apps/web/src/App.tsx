@@ -10,6 +10,7 @@ import {
   Plus,
   Route,
   Send,
+  Settings,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import { hasRole, MASTER_DATA_ROLES, ROLE_LABELS, useAuth, useMe } from './auth/
 import { ApiStatus } from './components/ApiStatus';
 import { Logo } from './components/Logo';
 import { NotificationBell } from './components/NotificationBell';
+import { PreferencesForm } from './components/PreferencesForm';
 import { Button, ButtonLink, Modal } from './components/ui';
 import { Toaster } from './components/ui/Toaster';
 import { useRequests } from './lib/queries';
@@ -206,6 +208,7 @@ function SideLink({ item, count }: { item: Item; count: number }) {
 function Account({ onSurface = false }: { onSurface?: boolean }) {
   const me = useMe();
   const { logout } = useAuth();
+  const [preferences, setPreferences] = useState(false);
   return (
     <div className={onSurface ? 'border-t border-line pt-4' : 'flex items-center gap-2 px-2'}>
       <div className="min-w-0 flex-1">
@@ -216,19 +219,38 @@ function Account({ onSurface = false }: { onSurface?: boolean }) {
         </div>
       </div>
       {onSurface ? (
-        <Button variant="secondary" className="mt-4 w-full" onClick={() => void logout()}>
-          Log out
-        </Button>
+        <>
+          <div className="mt-5">
+            <PreferencesForm />
+          </div>
+          <Button variant="secondary" className="mt-6 w-full" onClick={() => void logout()}>
+            Log out
+          </Button>
+        </>
       ) : (
-        <button
-          type="button"
-          onClick={() => void logout()}
-          aria-label="Log out"
-          title="Log out"
-          className="flex h-10 w-10 items-center justify-center rounded-md text-on-sign-2 hover:bg-sign-2 hover:text-on-sign focus-visible:outline-sign-mark"
-        >
-          <LogOut aria-hidden size={18} />
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => setPreferences(true)}
+            aria-label="Preferences"
+            title="Preferences"
+            className="flex h-10 w-10 items-center justify-center rounded-md text-on-sign-2 hover:bg-sign-2 hover:text-on-sign focus-visible:outline-sign-mark"
+          >
+            <Settings aria-hidden size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            aria-label="Log out"
+            title="Log out"
+            className="flex h-10 w-10 items-center justify-center rounded-md text-on-sign-2 hover:bg-sign-2 hover:text-on-sign focus-visible:outline-sign-mark"
+          >
+            <LogOut aria-hidden size={18} />
+          </button>
+          <Modal open={preferences} title="Preferences" onClose={() => setPreferences(false)}>
+            <PreferencesForm />
+          </Modal>
+        </>
       )}
     </div>
   );
