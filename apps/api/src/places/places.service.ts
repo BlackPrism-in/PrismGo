@@ -54,7 +54,10 @@ export class PlacesService {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       features = ((await res.json()) as { features?: PhotonFeature[] }).features ?? [];
     } catch (err) {
-      this.logger.warn(`Place search failed: ${(err as Error).message}`);
+      // fetch() only says "fetch failed"; the real reason (refused, DNS, certificate) is in `cause`.
+      const { message, cause } = err as Error & { cause?: { code?: string; message?: string } };
+      const reason = cause ? ` (${cause.code ?? cause.message})` : '';
+      this.logger.warn(`Place search failed at ${url.host}: ${message}${reason}`);
       throw new HttpException(
         'Address search is not available right now. Try again, or pick a recent place.',
         HttpStatus.FAILED_DEPENDENCY,
