@@ -52,7 +52,7 @@ Never rely on colour alone: a status always has its words.
 ### Light and dark
 
 People choose under Preferences (web: the cog beside their name; app: the account button).
-App colours: same as device, light or dark. Map colours: same as app, light or dark. The
+App colours: Auto (follows the device), Light or Dark. Map colours: Like the app, Light or Dark. The
 choice is kept on the device, not the account. On the web it becomes `data-theme` and
 `data-map` on `<html>`; use those in CSS, not `prefers-color-scheme`.
 
