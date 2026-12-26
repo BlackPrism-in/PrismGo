@@ -4,73 +4,91 @@ Go-live: **Wed 21 Oct 2026**. Plan starts Wed 14 Oct 2026.
 
 Full system design: [PrismGo — Fleet Request & Tracking: System Design](https://claude.ai/code/artifact/27358f3e-0cd3-4647-b93e-587d24a4bf5d)
 
-## Status at a glance (checked 3 Nov 2026, night)
+## Status at a glance (checked 26 Dec 2026)
 
 Owners: **Client**, **BlackPrism** (accounts, decisions, anything needing our credentials), **Dev** (engineering).
 
-UAT (planned 20 Oct) and go-live (planned 21 Oct) did not happen on those dates. Live GPS now works (3 Nov), so new dates can be agreed with the client.
+The app is built and in internal testing (1.2.3). **It is not ready for go-live:** UAT (planned 20 Oct) and go-live (planned 21 Oct) have not happened, and the blockers below are open.
 
 ### Done
 
-- [x] **Dev** API, web app and Android app for the full flow: phone + OTP login, roles, master data, request → HOD approval → vehicle and driver assignment, live map, automatic trip start and end, notifications
-- [x] **Dev** Tests green: API e2e 40, API unit 15, web 23, shared 19, mobile 18; CI on every push
-- [x] **Dev** Demo / UAT live: web https://prismgo.blackprism.in (Vercel), API https://api.prismgo.blackprism.in (Render); deploys on every push to `main`
-- [x] **Dev** GPS: Uffizio (Trakzee) pull API poller built; push webhook live; [Push API spec](PrismGo-GPS-Push-API.pdf) sent to Uffizio
-- [x] **Uffizio** Push live (3 Nov, 9:39 PM mail; ticket closed on their side): a batch about every 30 s from the client's Trakzee account
-- [x] **Dev** Trackers linked by IMEI (3 Nov): WB74BS4165 → 353201357854204, WB73L9779 → 357073294913302. Both test pushes from Postman returned 200 (accepted 1)
-- [x] **Dev** Uffizio also pushes three more trackers from the account; added as TRK461900 (14164461900), TRK793729 (866221070793729), TRK936318 (352312096936318) with placeholder reg nos (3 Nov)
-- [x] **Dev** Ingest fix (3 Nov, `b5c8364`): a tracker with a wrong clock (WB74BS4165 sends 15 Oct times) was rejected as "older than 7 days"; when none of a device's points in a batch has a usable time, its newest point is now stored at the receive time
-- [x] **Dev** Checked 3 Nov night: Live map shows **5 of 5 vehicles reporting**, all updated within the last few minutes
-- [x] **Dev** Mobile push: Firebase project `prismgo-34a61`, push sending (API) and device registration (app) built
-- [x] **Dev** UAT Android build: release APK against the live API (debug-signed for sideloading until the upload key exists)
-- [x] **BlackPrism** WhatsApp: sender +91 70014 41439, Meta app `PrismGo`, system user `prismgo-api`; all 12 templates approved; payment method added 20 Oct
-- [x] **BlackPrism** Domain and DNS: `prismgo` and `api.prismgo` on blackprism.in (Namecheap)
-- [x] **BlackPrism** Play Console app `in.blackprism.prismgo` created; all setup forms, store listing and privacy policy done ([play-internal-testing.md](play-internal-testing.md))
-- [x] **Dev** Docs: [deployment](deployment.md), [UAT script](uat-script.md), [GPS integration](gps-integration.md), [WhatsApp templates](whatsapp-templates.md), [Postman collection](postman/PrismGo-API.postman_collection.json), [walkthrough](walkthrough/), system design
-- [x] Decisions: no SMS fallback (WhatsApp only); Android first, iOS after the client approves the demo
+Product
 
-### In progress / waiting on others
+- [x] **Dev** Full flow on API, web and Android: WhatsApp-code login, roles, request → HOD approval → vehicle and driver → live map → trip start and end, notifications
+- [x] **Dev** Open sign-up: any WhatsApp number logs in, gives a name and becomes a requester (13 Nov)
+- [x] **Dev** Departments dropped: any HOD approves any request (13 Nov)
+- [x] **Dev** HODs only approve; they can't request a vehicle on web, app or API (26 Dec, 1.2.1)
+- [x] **Dev** Address search with checked places (Geoapify), instead of typed coordinates; works live (25 Dec)
+- [x] **Dev** Redesign of web and app, light and dark mode, preferences (25 Dec)
+- [x] **BlackPrism** Logo, app icon and favicon (25 Dec)
+- [x] **Dev** Landing page, privacy policy and terms live on https://prismgo.blackprism.in
+- [x] **Dev** Super Admin can delete people without trip history
+- [x] **Dev** "Turn on alerts" step for every app user, with a test alert (26 Dec, 1.2.3)
+- [x] **Dev** Tests green: API e2e 50, API unit 18, web 44, shared 19, mobile 71
 
-- [ ] **Client** Identify the three extra trackers (TRK461900, TRK793729, TRK936318): real reg nos, or delete them if they are not this client's vehicles (one was driving around Siliguri, so they may belong to another Trakzee customer)
-- [ ] **Uffizio / Client** Fix the clock on tracker 353201357854204 (WB74BS4165): its times are 15 Oct, so its points are stored at our receive time, not the fix time
-- [ ] **Uffizio** Still open: odometer unit (km or metres; PrismGo uses GPS-path distance until confirmed)
-- [ ] **Client** Change the Trakzee password: it was sent in plain text on the Uffizio email thread (3 Nov)
-- [ ] **Meta** Business verification: "In review" on 23 Oct; not rechecked since
-- [ ] **WhatsApp delivery** Not yet confirmed that template messages arrive (0 sent on 23 Oct): test with a real login code
-- [ ] **Client** Rest of the master data: departments, HODs, employees (name, phone), drivers
-- [ ] **Client** Google account emails for Play internal testers
-- [ ] **Client** Logo (placeholder in use)
-- [ ] **Client** UAT participants and a new UAT date: a requester, their HOD, the Transport Manager, an admin
+Checked on the live system
 
-### To do
+- [x] Requester sends a request: web (PG-1012) and app (PG-1013, PG-1014)
+- [x] HOD's phone gets the push as a banner in about 5 s, and tapping it opens the trip (PG-1014, Redmi, Android 10)
+- [x] HOD approves in the app; the requester's screen updates by itself (PG-1012, PG-1013)
+- [x] Super Admin books a vehicle and driver on the web (PG-1007); all Super Admin pages open on web and app
+- [x] GPS started a real trip by itself (PG-1005, 20 Nov)
 
-BlackPrism (needs our accounts or credentials)
+Services and accounts
 
-- [ ] **Urgent:** production server, or a paid Render database, before the free one expires (about 15 Nov)
-- [ ] Rotate `GPS_WEBHOOK_SECRET` after go-live (the current one is in plain text in the 23 Oct email), then send Uffizio the new one by phone
-- [ ] Play: create the upload key, fill `key.properties` (keep both out of git), then the first internal-testing release
-- [ ] Agree new UAT and go-live dates with the client
-- [ ] Uptime monitor on `https://api.prismgo.blackprism.in/api/v1/health`: the 30 s push now keeps the API awake, but a monitor alerts us if it stops
-- [ ] Fix the "invalid payment info" warning on Render
-- [ ] Delete the downloaded Firebase service-account key (`prismgo-34a61-firebase-adminsdk-…json`) from Downloads
-- [ ] Google Maps API key with billing (OpenStreetMap and straight-line ETA until then)
-- [ ] Pull API: either set `GPS_VENDOR_*` in Render to the client's account as a backup, or turn pull off now that push works
+- [x] **Dev** Web on Vercel, API + database + Redis on Render; both deploy on push to `main`
+- [x] **Uffizio** GPS push live since 3 Nov; 5 vehicles linked by IMEI
+- [x] **BlackPrism** WhatsApp sender +91 70014 41439, all 12 templates approved, payment method added
+- [x] **BlackPrism** Firebase `prismgo-34a61`: push works on a real phone
+- [x] **BlackPrism** Play Console: app, forms, upload key, signing, tester list (3 people); 1.2.3 released to internal testers ([play-internal-testing.md](play-internal-testing.md))
+- [x] **Dev** Docs: [deployment](deployment.md), [UAT script](uat-script.md), [GPS integration](gps-integration.md), [WhatsApp templates](whatsapp-templates.md), [design system](design-system.md), [Postman collection](postman/PrismGo-API.postman_collection.json), [walkthrough](walkthrough/)
+- [x] Decisions: no SMS fallback (WhatsApp only); Android first, iOS after the client approves the demo; Play internal testing only until BlackPrism says otherwise
 
-Dev
+### Must be done before go-live
 
-- [ ] Real trip on GPS: book a trip on WB73L9779 or WB74BS4165 and watch auto start and end
-- [ ] Test WhatsApp with a real number: login code on WhatsApp, then each alert through approve and assign
-- [ ] Test push on a phone with the UAT APK; then upload the signed bundle to Play internal testing
-- [ ] UAT on the new date with the [UAT script](uat-script.md); blockers fixed the same day
-- [ ] At go-live: `OTP_CHANNELS=whatsapp`, `OTP_EXPOSE_CODE=false`, `APP_ENV=production`; tag `v0.1.0`, walkthrough for the Transport Manager and HODs, handover note
-- [ ] Google Places search, Google map tiles and Directions ETA once the Maps key arrives
+- [ ] **BlackPrism, by 23 Jan 2027:** paid Render database or our own server. The free database expires that day; this has already taken PrismGo down once (18 Dec)
+- [ ] **BlackPrism** Turn off on-screen login codes: `OTP_CHANNELS=whatsapp`, `OTP_EXPOSE_CODE=false`, `APP_ENV=production`. Today, if WhatsApp refuses a code, it is shown to whoever asked for it, so they could log in as anyone
+- [ ] **Dev** Only a Super Admin may give the Super Admin role or change a Super Admin's account. Today a Transport Manager can do both
+- [ ] **Dev** Automatic trip end on a real vehicle: PG-1005 started by GPS but never ended. It stayed open from 20 to 23 Nov, until it was ended by hand. Find out why
+- [ ] **Dev** Limit "GPS signal lost" alerts: PG-1005 sent 33 to the transport desk
+- [ ] **Dev** Confirm on real phones that WhatsApp messages arrive: login code, approval, and the driver's trip details
+- [ ] **Client** Real people, vehicles and drivers (the live system has 3 test drivers and 3 placeholder number plates)
+- [ ] **Client + BlackPrism** New UAT date and people: a requester, an HOD, the Transport Manager, an admin. Then run the [UAT script](uat-script.md), which must first be updated for no departments, open sign-up and approve-only HODs
+
+### Still to test
+
+- [ ] **Dev** Transport Manager with their own login on the live system (only Super Admin has been used)
+- [ ] **Dev** Declining a request, live
+- [ ] **Dev** Approving on the web, live
+- [ ] **Dev** Booking a vehicle in the app, live
+- [ ] **Tester** The "Allow" pop-up for alerts on Android 13 or newer
+
+### Other open work
+
+- [ ] **Dev** Keep the alerts reminder on Today until the phone is really registered for push (needs 1.2.4)
+- [ ] **Dev** Map tiles: move off the public OpenStreetMap server, which isn't meant for production apps
+- [ ] **Dev** Login renewal: two tabs renewing at the same moment may log a person out everywhere (seen in the code, not reproduced)
+- [ ] **Dev** Road route and ETA (now a straight-line estimate)
+- [ ] **Dev** Play screenshots, user guide and walkthrough still show the old design
+- [ ] **BlackPrism** Uptime monitor on `https://api.prismgo.blackprism.in/api/v1/health`
+- [ ] **BlackPrism** Back up the Play upload key (`.jks`) and its password in the password manager
+- [ ] **BlackPrism** Delete the Firebase service-account key from Downloads (still there on 26 Dec)
+- [ ] **BlackPrism** Rotate `GPS_WEBHOOK_SECRET` (it is in plain text in the 23 Oct email) and give Uffizio the new one by phone
+- [ ] **BlackPrism** Pull API: set `GPS_VENDOR_*` as a backup, or turn pull off
+- [ ] **Client** Change the Trakzee password: it was sent in plain text on the Uffizio email thread
+- [ ] **Client** Identify the three extra trackers (TRK461900, TRK793729, TRK936318): real reg nos, or delete them
+- [ ] **Uffizio / Client** Fix the clock on tracker 353201357854204 (WB74BS4165); confirm the odometer unit
+- [ ] Not rechecked since October: Meta business verification, and the "invalid payment info" warning on Render
+
+At go-live and later
+
+- [ ] Tag `v0.1.0`, walkthrough for the Transport Manager and HODs, handover note
 - [ ] Move production to our server; test a restore there
-
-Later (after the demo is approved)
-
 - [ ] iOS: Apple Developer account, APNs key in Firebase, TestFlight
 - [ ] Sentry error tracking on api, web and mobile
 - [ ] Phase 2 backlog (end of this document)
+
+> The phase sections below are the original October plan. Where they differ from this list, this list is right.
 
 ## Scope recap
 
@@ -147,14 +165,14 @@ Inputs from the client (status 16 Oct)
 - [x] GPS vendor contact and pull API access (Uffizio, Trakzee platform)
 - [x] Tracker IMEIs: not needed as a list. The vendor feed reports each tracker with its vehicle number, and PrismGo links them (19 Oct)
 - [ ] Master data: departments, HOD per department, employees (name, phone), vehicles, drivers
-- [ ] Logo for the app icon and web app (placeholder until then)
+- [x] Logo for the app icon and web app (25 Dec)
 - [ ] UAT participants on 20 Oct: a requester, their HOD, the Transport Manager, an admin
 
 Our setup (BlackPrism accounts, status 16 Oct)
 
 - [x] WhatsApp: Meta business verification submitted; WhatsApp account BlackPrism, sender +91 70014 41439; Meta app `PrismGo`, system user `prismgo-api`, token in Render; 12 templates submitted, in review
 - [x] Hosting for demo and UAT: Render (API, database, Redis) + Vercel (web) on `prismgo.blackprism.in`
-- [ ] Production server, before the free Render database expires (about 15 Nov)
+- [ ] Production server, before the free Render database expires (now 23 Jan 2027)
 - [ ] Google Cloud project with billing; Maps JS, Places, Directions, Android/iOS Maps SDK keys (OpenStreetMap and a straight-line ETA until then)
 - [x] Firebase project `prismgo-34a61` (FCM) with the Android app registered; config file and server key pending
 - [x] Google Play developer account
@@ -207,7 +225,7 @@ API
 - [x] Request state machine: draft → pending_approval → approved / rejected → assigned → in_progress → completed / cancelled; invalid transitions return 409
 - [x] Guarded status updates: two people acting at once (approve vs. cancel) can't both succeed
 - [x] `POST /requests` (submit or draft), `GET /requests?scope=mine|approvals|all&status=`, `GET /requests/:id`, `PATCH /requests/:id`, `/submit`, `/cancel`
-- [x] `POST /requests/:id/approve`, `/reject` (reason required); only the department's HOD, never on their own request
+- [x] `POST /requests/:id/approve`, `/reject` (reason required); any HOD (since 13 Nov), never on their own request
 - [x] HODs only approve; they can't raise requests, even with the requester role (since 26 Dec 2026)
 - [x] Department with no HOD: request waits and admins/transport are told
 - [x] `GET /availability?from=&to=&passengers=`, `POST /requests/:id/assign`, `POST /trips/:id/reassign`; seat check; default booking window = return time or pickup + 2 h
@@ -225,7 +243,7 @@ Web
 - [x] HOD: approvals page, approve / decline with comment
 - [x] Manager: dispatch page (to assign, assigned, awaiting HOD), assign with live availability and usual-driver suggestion, change vehicle or driver
 - [x] Notification bell with unread count; pages refresh live over the socket
-- [ ] Google Places address search → as soon as the Maps key arrives (until then: address + coordinates, with recent places as shortcuts)
+- [x] Address search with checked places: Geoapify instead of Google Places (25 Dec)
 
 Tests: API e2e 25 (workflow, permissions, double-booking, race, sockets), web 20.
 
@@ -245,10 +263,11 @@ Tests: API e2e 25 (workflow, permissions, double-booking, race, sockets), web 20
 - [x] Alerts screen with unread state, mark read / mark all read, tap opens the request
 - [x] App icon in the brand palette (`tool/make_icon.py`, placeholder until the client's logo), app name "PrismGo"
 - [x] Android release APK builds (`flutter build apk --release --dart-define=API_ORIGIN=…`)
-- [ ] Google Places autocomplete → when the Maps key arrives
+- [x] Address search: Geoapify instead of Google Places (25 Dec)
 - [x] Live vehicle on a map + ETA (Phase 4; OpenStreetMap until the Maps key)
 - [x] Push notifications (FCM, Android): device registered after login, removed on logout; tap opens the request; foreground messages refresh the bell. Needs `google-services.json` in the build and `FCM_SERVICE_ACCOUNT_JSON` on the API; iOS (APNs) after the demo
-- [ ] Release signing: Android upload keystore (currently debug-signed) for Play internal testing; iOS TestFlight after the demo
+- [x] Release signing: Android upload key, used for Play internal testing since 13 Nov
+- [ ] iOS TestFlight, after the demo
 
 Tests: 17 widget/unit tests (login, roles/tabs, approvals, decline reason, detail actions, form validation, alerts, auth interceptor).
 
@@ -311,7 +330,7 @@ Push API (16 Oct): Uffizio also supports push. Sent them the [PrismGo GPS Push A
 - [ ] Uptime check on the API health URL (keeps the free Render service awake, so GPS polling runs)
 - [ ] Load client master data (departments, users, vehicles by registration number, drivers)
 - [x] WhatsApp live (19 Oct): templates approved; codes and alerts on WhatsApp with an on-screen fallback for UAT. Business verification still in review
-- [ ] Production on our server before the free Render database expires (about 15 Nov): server, SSH access and domain; deploy with Compose; test restore
+- [ ] Production on our server before the free Render database expires (now 23 Jan 2027): server, SSH access and domain; deploy with Compose; test restore
 - [ ] Sentry on api, web and mobile (deferred; logs + uptime check for the MVP)
 - [ ] UAT script run with the client: login, request, approve, assign, live trip, auto close, notifications
 - [ ] Fix list from UAT triaged: blockers fixed same day
@@ -330,7 +349,7 @@ Notes from Phase 5
 ## Phase 6 — Go-live (Wed 21 Oct)
 
 - [ ] Final deploy from `main` with a tagged release (`v0.1.0`)
-- [ ] Android app to requesters and HODs via Play internal testing (or APK); iOS after the demo
+- [ ] Android app to the client's requesters and HODs via Play internal testing (released to our 3 testers so far); iOS after the demo
 - [ ] 30-minute walkthrough for the Transport Manager and HODs
 - [ ] Handover note: URLs, admin accounts, support contact, known limits
 

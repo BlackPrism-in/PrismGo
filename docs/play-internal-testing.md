@@ -106,10 +106,11 @@ Push notifications (Firebase) need no change for Play signing.
 ## Checklist
 
 - [x] BlackPrism: upload key created (8 Nov, `~/keys/prismgo-upload.jks`, SHA-256 69:E9:40:05:…:38:7D:C6); `key.properties` filled in. Still to do: back up the `.jks` and password in the password manager
-- [ ] BlackPrism: PrismGo app created in Play Console
-- [ ] Client: tester Google accounts sent; BlackPrism: email list created
+- [x] BlackPrism: PrismGo app created in Play Console
+- [x] BlackPrism: tester email list created ("Beta Users", 3 people)
+- [ ] Client: Google accounts of the client's testers sent
 - [ ] Testers added as PrismGo users with their mobile numbers
-- [ ] BlackPrism: privacy policy URL
-- [ ] Dev: first app bundle uploaded, Play App Signing accepted, rolled out
-- [ ] BlackPrism: setup tasks Play asks for (table above)
-- [ ] Testers: opt-in link opened, app installed, logged in
+- [x] BlackPrism: privacy policy URL (https://prismgo.blackprism.in/privacy)
+- [x] First app bundle uploaded, Play App Signing accepted, rolled out (13 Nov); latest is 1.2.3 (26 Dec)
+- [x] BlackPrism: setup tasks Play asks for (table above)
+- [ ] Testers: opt-in link opened, app installed, logged in (done on one phone)
